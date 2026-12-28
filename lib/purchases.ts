@@ -80,7 +80,13 @@ export interface LineCosts {
  * batches — normally one, but a line split across boxes is summed so the row
  * still reads per line.
  */
-export function lineCosts(line: PurchaseOrderLine): LineCosts {
+export function lineCosts(line: {
+  unitPriceUsd: number
+  taxUsd: number
+  shippingUsd: number
+  quantity: number
+  batches: { quantity: number; freightUnitCostUsd: number; freightIsEstimate: boolean }[]
+}): LineCosts {
   const goodsUsd = round2(line.unitPriceUsd * line.quantity)
   const totalUsd = round2(goodsUsd + line.taxUsd + line.shippingUsd)
   const freightUsd = round2(
@@ -225,6 +231,8 @@ export function listPurchaseLines(take = 300) {
       batches: {
         select: {
           quantity: true,
+          freightUnitCostUsd: true,
+          freightIsEstimate: true,
           remainingQuantity: true,
           fullShipmentId: true,
           placedInFull: true,

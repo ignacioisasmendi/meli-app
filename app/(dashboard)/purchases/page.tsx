@@ -22,6 +22,7 @@ import {
 import { formatDate, formatUsd } from '@/lib/utils'
 import {
   editablePurchase,
+  lineCosts,
   listPurchaseLines,
   purchaseLocked,
   unitPriceWithTaxUsd,
@@ -68,6 +69,7 @@ export default async function PurchasesPage() {
               <TableHead>{t('product')}</TableHead>
               <TableHead className="text-right">{t('qty')}</TableHead>
               <TableHead className="text-right">{t('unitPrice')}</TableHead>
+              <TableHead className="text-right">{t('total')}</TableHead>
               <TableHead>{t('status')}</TableHead>
               <TableHead className="w-20">
                 <span className="sr-only">{t('actions')}</span>
@@ -77,7 +79,7 @@ export default async function PurchasesPage() {
           <TableBody>
             {lines.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                   {t('noPurchasesYet')}
                 </TableCell>
               </TableRow>
@@ -154,6 +156,9 @@ export default async function PurchasesPage() {
                     </span>
                   )}
                 </TableCell>
+                <TableCell className="text-right font-medium">
+                  <LineTotal line={line} landedLabel={t('landedTotal')} />
+                </TableCell>
                 <TableCell>
                   <PurchaseStatusSelect purchaseId={line.id} status={line.status} />
                 </TableCell>
@@ -169,5 +174,30 @@ export default async function PurchasesPage() {
         </Table>
       </Card>
     </div>
+  )
+}
+
+/**
+ * What the supplier billed for the line (goods + tax + shipping), and once a
+ * shipment has folded in import freight, the landed total beneath it.
+ */
+function LineTotal({
+  line,
+  landedLabel,
+}: {
+  line: Parameters<typeof lineCosts>[0]
+  landedLabel: string
+}) {
+  const c = lineCosts(line)
+  return (
+    <>
+      {formatUsd(c.totalUsd)}
+      {c.freightUsd > 0 && (
+        <span className="block text-xs font-normal text-muted-foreground">
+          {landedLabel} {c.freightIsEstimate ? '~' : ''}
+          {formatUsd(c.landedUsd)}
+        </span>
+      )}
+    </>
   )
 }

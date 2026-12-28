@@ -267,7 +267,9 @@
     "unitPrice": "Precio unitario",
     "priceWithTax": "{price} + {tax} imp.",
     "noPurchasesYet": "Todavía no hay compras. Importá una orden de Amazon para empezar.",
-    "actions": "Acciones"
+    "actions": "Acciones",
+    "total": "Total",
+    "landedTotal": "Asentado"
   },
   "PurchaseOrder": {
     "productCount": "{count, plural, one {# producto} other {# productos}}",
