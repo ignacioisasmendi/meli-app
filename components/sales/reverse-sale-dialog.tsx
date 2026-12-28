@@ -38,19 +38,26 @@ export function ReverseSaleDialog({
   const tCommon = useTranslations('Common')
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
+  /** Which of the two buttons was pressed, so only that one shows progress. */
+  const [running, setRunning] = useState<'cancel' | 'return' | null>(null)
 
   function submit(formData: FormData, kind: 'cancel' | 'return') {
     formData.set('saleId', saleId)
+    setRunning(kind)
     startTransition(async () => {
-      const result =
-        kind === 'cancel'
-          ? await cancelSaleManually(formData)
-          : await openReturnManually(formData)
-      if (result.ok) {
-        toast.success(kind === 'cancel' ? t('saleCancelled') : t('returnOpened'))
-        setOpen(false)
-      } else {
-        toast.error(result.error)
+      try {
+        const result =
+          kind === 'cancel'
+            ? await cancelSaleManually(formData)
+            : await openReturnManually(formData)
+        if (result.ok) {
+          toast.success(kind === 'cancel' ? t('saleCancelled') : t('returnOpened'))
+          setOpen(false)
+        } else {
+          toast.error(result.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -95,17 +102,19 @@ export function ReverseSaleDialog({
               type="submit"
               variant="outline"
               disabled={isPending}
+              loading={isPending && running === 'return'}
               formAction={(formData) => submit(formData, 'return')}
             >
-              {t('openReturn')}
+              {isPending && running === 'return' ? tCommon('saving') : t('openReturn')}
             </Button>
             <Button
               type="submit"
               variant="destructive"
               disabled={isPending}
+              loading={isPending && running === 'cancel'}
               formAction={(formData) => submit(formData, 'cancel')}
             >
-              {isPending ? tCommon('saving') : t('cancelSale')}
+              {isPending && running === 'cancel' ? tCommon('saving') : t('cancelSale')}
             </Button>
           </DialogFooter>
         </form>

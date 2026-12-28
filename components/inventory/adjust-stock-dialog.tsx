@@ -33,12 +33,16 @@ export function AdjustStockDialog({
   function onSubmit(formData: FormData) {
     formData.set('productId', productId)
     startTransition(async () => {
-      const result = await adjustStock(formData)
-      if (result.ok) {
-        toast.success(t('stockAdjusted'))
-        setOpen(false)
-      } else {
-        toast.error(result.error)
+      try {
+        const result = await adjustStock(formData)
+        if (result.ok) {
+          toast.success(t('stockAdjusted'))
+          setOpen(false)
+        } else {
+          toast.error(result.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -74,7 +78,7 @@ export function AdjustStockDialog({
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" loading={isPending}>
               {isPending ? tCommon('saving') : t('apply')}
             </Button>
           </DialogFooter>

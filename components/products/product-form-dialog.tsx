@@ -115,7 +115,7 @@ export function ProductFormDialog({ product, trigger }: ProductFormDialogProps) 
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" loading={isPending}>
               {isPending ? tCommon('saving') : editing ? tCommon('saveChanges') : t('createProduct')}
             </Button>
           </DialogFooter>

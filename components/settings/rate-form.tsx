@@ -39,7 +39,7 @@ export function RateForm({ rate }: { rate: number }) {
           <p className="text-sm text-muted-foreground">{t('activeRate')}</p>
           <p className="text-2xl font-semibold">{formatArs(rate)} / USD</p>
         </div>
-        <Button type="button" variant="outline" onClick={onRefresh} disabled={isRefreshing}>
+        <Button type="button" variant="outline" onClick={onRefresh} loading={isRefreshing}>
           <RefreshCw className="size-4" />
           {isRefreshing ? t('refreshing') : t('refreshNow')}
         </Button>
@@ -58,7 +58,7 @@ export function RateForm({ rate }: { rate: number }) {
             required
           />
         </div>
-        <Button type="submit" variant="secondary" disabled={isSaving}>
+        <Button type="submit" variant="secondary" loading={isSaving}>
           {isSaving ? tCommon('saving') : tCommon('save')}
         </Button>
       </form>

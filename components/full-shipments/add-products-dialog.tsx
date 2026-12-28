@@ -43,7 +43,11 @@ export function AddProductsDialog({ fullShipmentId }: { fullShipmentId: string }
     setQuantities({})
     getReceivedStockForFull()
       .then(setProducts)
-      .catch(() => toast.error(t('couldNotLoad')))
+      .catch(() => {
+        // Close rather than leave the picker loading forever; reopening retries.
+        toast.error(t('couldNotLoad'))
+        setOpen(false)
+      })
   }
 
   function onAdd() {
@@ -76,7 +80,7 @@ export function AddProductsDialog({ fullShipmentId }: { fullShipmentId: string }
         <ReceivedStockPicker products={products} quantities={quantities} onChange={setQuantities} />
 
         <DialogFooter>
-          <Button onClick={onAdd} disabled={pending || !valid}>
+          <Button onClick={onAdd} loading={pending} disabled={!valid}>
             {pending ? t('adding') : t('add')}
           </Button>
         </DialogFooter>

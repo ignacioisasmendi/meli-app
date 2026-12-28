@@ -1,8 +1,7 @@
 'use client'
 
-import { useTransition } from 'react'
-import { toast } from 'sonner'
 import { useTranslations } from 'next-intl'
+import { useOptimisticValue } from '@/lib/hooks/use-server-action'
 import {
   Select,
   SelectContent,
@@ -23,25 +22,22 @@ export function BatchStatusSelect({
 }) {
   const t = useTranslations('Status')
   const tCommon = useTranslations('Common')
-  const [isPending, startTransition] = useTransition()
+  // Shows the picked status at once; falls back to the saved one if the save fails.
+  const { value, isPending, commit } = useOptimisticValue<string>(status)
 
-  function onChange(value: string) {
-    startTransition(async () => {
-      const result = await updateBatchStatus(batchId, value as BatchLocation)
-      if (result.ok) toast.success(tCommon('statusUpdated'))
-      else toast.error(result.error)
-    })
+  function onChange(next: string) {
+    commit(next, () => updateBatchStatus(batchId, next as BatchLocation), tCommon('statusUpdated'))
   }
 
   return (
-    <Select value={status} onValueChange={onChange} disabled={isPending}>
-      <SelectTrigger className="h-8 w-36">
+    <Select value={value} onValueChange={onChange} disabled={isPending}>
+      <SelectTrigger className="h-8 w-36" loading={isPending}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {BATCH_LOCATION_VALUES.map((value) => (
-          <SelectItem key={value} value={value}>
-            {t(value)}
+        {BATCH_LOCATION_VALUES.map((option) => (
+          <SelectItem key={option} value={option}>
+            {t(option)}
           </SelectItem>
         ))}
       </SelectContent>

@@ -563,3 +563,174 @@ export async function movePurchaseToProduct(
 
   return { fromProductId, quantity }
 }
+
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+type PurchaseForEdit = Prisma.PurchaseGetPayload<{
+  include: { batches: { include: { _count: { select: { saleConsumptions: true } } } } }
+}>
+
+function loadPurchaseForEdit(tx: Tx, purchaseId: string): Promise<PurchaseForEdit> {
+  return tx.purchase.findUniqueOrThrow({
+    where: { id: purchaseId },
+    include: { batches: { include: { _count: { select: { saleConsumptions: true } } } } },
+  })
+}
+
+/**
+ * Why a purchase's quantity or cost can no longer change, or null when it can.
+ * Same rule as `movePurchaseToProduct`: once FIFO consumed a unit, a sale was
+ * costed from it, and once a unit went to Full it was declared to ML.
+ */
+export function purchaseEditBlocker(
+  purchase: PurchaseForEdit,
+  action: 'edit' | 'delete' = 'edit'
+): string | null {
+  const consequence =
+    action === 'edit' ? 'its quantity and cost can no longer change' : 'it can no longer be deleted'
+  for (const batch of purchase.batches) {
+    if (batch.remainingQuantity !== batch.quantity || batch._count.saleConsumptions > 0) {
+      return `Units of this purchase were already sold — ${consequence}`
+    }
+    if (batch.fullShipmentId || batch.placedInFull) {
+      return `Units of this purchase were sent to Full — ${consequence}`
+    }
+  }
+  return null
+}
+
+/**
+ * Corrects what a purchase line was billed — quantity, unit price, and its
+ * share of the supplier's tax and shipping — and carries it into the batch and
+ * the stock counters, as if it had been entered right the first time.
+ *
+ * Import freight already folded in by a shipment stays per unit; re-cost the
+ * shipment if the change should move how its bill is split. A quantity change
+ * is logged as a PURCHASE movement for the difference, so the history keeps the
+ * original entry.
+ */
+export async function revisePurchase(
+  tx: Tx,
+  params: {
+    purchaseId: string
+    quantity: number
+    unitPriceUsd: number
+    taxUsd: number
+    shippingUsd: number
+  }
+): Promise<{ productId: string; changed: boolean }> {
+  const purchase = await loadPurchaseForEdit(tx, params.purchaseId)
+  const { quantity, unitPriceUsd, taxUsd, shippingUsd } = params
+  const quantityChanged = quantity !== purchase.quantity
+  const costChanged =
+    unitPriceUsd !== purchase.unitPriceUsd ||
+    taxUsd !== purchase.taxUsd ||
+    shippingUsd !== purchase.shippingUsd
+  if (!quantityChanged && !costChanged) return { productId: purchase.productId, changed: false }
+
+  const blocker = purchaseEditBlocker(purchase)
+  if (blocker) throw new Error(blocker)
+  if (
+    quantityChanged &&
+    (purchase.batches.length !== 1 || purchase.batches[0].quantity !== purchase.quantity)
+  ) {
+    throw new Error('This purchase is spread across several batches — its quantity cannot change')
+  }
+
+  // Same rounding as the import: the billed total is exact, the unit is derived.
+  const billedUsd = round2(unitPriceUsd * quantity + taxUsd + shippingUsd)
+  const goodsUnitCostUsd = round2(billedUsd / quantity)
+
+  let landedTotalUsd = 0
+  for (const batch of purchase.batches) {
+    const unitCostUsd = round2(goodsUnitCostUsd + batch.freightUnitCostUsd)
+    const batchQuantity = quantityChanged ? quantity : batch.quantity
+    landedTotalUsd += unitCostUsd * batchQuantity
+    await tx.inventoryBatch.update({
+      where: { id: batch.id },
+      data: {
+        goodsUnitCostUsd,
+        unitCostUsd,
+        ...(quantityChanged ? { quantity, remainingQuantity: quantity } : {}),
+      },
+    })
+  }
+  const hasFreight = purchase.batches.some((b) => b.freightUnitCostUsd > 0)
+
+  await tx.purchase.update({
+    where: { id: purchase.id },
+    data: {
+      quantity,
+      unitPriceUsd,
+      taxUsd,
+      shippingUsd,
+      // Freight-inclusive once a shipment costed it, like `applyShipmentCosting` writes.
+      unitCostUsd: hasFreight ? round2(landedTotalUsd / quantity) : goodsUnitCostUsd,
+      totalCostUsd: hasFreight ? round2(landedTotalUsd) : billedUsd,
+    },
+  })
+
+  if (quantityChanged) {
+    const delta = quantity - purchase.quantity
+    await tx.product.update({
+      where: { id: purchase.productId },
+      data: {
+        totalPurchased: { increment: delta },
+        currentStock: { increment: delta },
+      },
+    })
+    await recordMovement(tx, {
+      productId: purchase.productId,
+      type: MovementType.PURCHASE,
+      quantity: delta,
+      referenceType: 'purchase',
+      referenceId: purchase.id,
+      note: 'Purchase quantity corrected',
+    })
+  }
+  await recomputeAverageCost(tx, purchase.productId)
+
+  return { productId: purchase.productId, changed: true }
+}
+
+/**
+ * Deletes a purchase and the batches it produced, taking its units back out of
+ * the counters. Only while nothing has consumed or moved them (see
+ * `purchaseEditBlocker`); the movement log keeps the original entry and records
+ * the removal as a negative PURCHASE.
+ */
+export async function removePurchase(
+  tx: Tx,
+  purchaseId: string
+): Promise<{ productId: string; orderId: string | null; shipmentIds: string[] }> {
+  const purchase = await loadPurchaseForEdit(tx, purchaseId)
+  const blocker = purchaseEditBlocker(purchase, 'delete')
+  if (blocker) throw new Error(blocker)
+
+  // What `applyPurchase` counted in, whatever batches it has since been split into.
+  const units = purchase.quantity
+  await tx.inventoryBatch.deleteMany({ where: { purchaseId: purchase.id } })
+  await tx.purchase.delete({ where: { id: purchase.id } })
+  await tx.product.update({
+    where: { id: purchase.productId },
+    data: {
+      totalPurchased: { decrement: units },
+      currentStock: { decrement: units },
+    },
+  })
+  await recordMovement(tx, {
+    productId: purchase.productId,
+    type: MovementType.PURCHASE,
+    quantity: -units,
+    referenceType: 'purchase',
+    referenceId: purchase.id,
+    note: 'Purchase deleted',
+  })
+  await recomputeAverageCost(tx, purchase.productId)
+
+  return {
+    productId: purchase.productId,
+    orderId: purchase.orderId,
+    shipmentIds: [...new Set(purchase.batches.flatMap((b) => (b.shipmentId ? [b.shipmentId] : [])))],
+  }
+}

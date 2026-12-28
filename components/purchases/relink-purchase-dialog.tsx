@@ -69,12 +69,16 @@ export function RelinkPurchaseDialog({
   function onSubmit() {
     if (!selected) return
     startTransition(async () => {
-      const result = await relinkPurchase({ purchaseId, productId: selected, archiveEmptied })
-      if (result.ok) {
-        toast.success(t('done'))
-        setOpen(false)
-      } else {
-        toast.error(result.error)
+      try {
+        const result = await relinkPurchase({ purchaseId, productId: selected, archiveEmptied })
+        if (result.ok) {
+          toast.success(t('done'))
+          setOpen(false)
+        } else {
+          toast.error(result.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -145,7 +149,7 @@ export function RelinkPurchaseDialog({
         </div>
 
         <DialogFooter>
-          <Button onClick={onSubmit} disabled={isPending || !selected}>
+          <Button onClick={onSubmit} loading={isPending} disabled={!selected}>
             {isPending ? tCommon('saving') : t('submit')}
           </Button>
         </DialogFooter>

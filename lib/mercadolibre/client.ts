@@ -194,7 +194,8 @@ export function saleNumberOf(order: MlOrder): string {
 
 const MP_API_BASE = 'https://api.mercadopago.com'
 
-interface MpPayment {
+/** `GET /v1/payments/<id>` on Mercado Pago — only the fields we read. */
+export interface MpPayment {
   id: number
   status: string
   transaction_amount: number
@@ -245,7 +246,7 @@ export async function getOrderPayout(
   const approved = (order.payments ?? []).filter((p) => p.status === 'approved' && p.id)
   if (approved.length === 0) return null
 
-  const payout: OrderPayout = { grossArs: 0, feeArs: 0, shippingArs: 0, taxArs: 0, netReceivedArs: 0 }
+  const payments: MpPayment[] = []
   for (const { id } of approved) {
     const res = await fetch(`${MP_API_BASE}/v1/payments/${id}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -255,10 +256,22 @@ export async function getOrderPayout(
       const text = await res.text()
       throw new Error(`MP GET payment ${id} failed (${res.status}): ${text.slice(0, 300)}`)
     }
-    const payment: MpPayment = await res.json()
+    payments.push(await res.json())
+  }
+  return payoutFromPayments(payments)
+}
+
+/**
+ * Sums the seller's side of already-fetched Mercado Pago payments. Split from
+ * `getOrderPayout` so a simulated order's stored payments go through the very
+ * same arithmetic as real ones.
+ */
+export function payoutFromPayments(payments: MpPayment[]): OrderPayout {
+  const payout: OrderPayout = { grossArs: 0, feeArs: 0, shippingArs: 0, taxArs: 0, netReceivedArs: 0 }
+  for (const payment of payments) {
     const net = payment.transaction_details?.net_received_amount
     // Without it we'd be guessing the payout, which is the thing this exists to avoid.
-    if (typeof net !== 'number') throw new Error(`MP payment ${id} has no net_received_amount`)
+    if (typeof net !== 'number') throw new Error(`MP payment ${payment.id} has no net_received_amount`)
 
     payout.grossArs += payment.transaction_amount
     payout.netReceivedArs += net

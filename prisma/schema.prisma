@@ -84,6 +84,8 @@ enum SaleStatus {
 enum SaleSource {
   WEBHOOK
   REPORT
+  /// Booked from an order made up on the Simulator page (see MlSimulatedOrder).
+  SIMULATED
 }
 
 enum WebhookStatus {
@@ -138,10 +140,11 @@ model MercadoLibreAccount {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  sales         Sale[]
-  listings      MlListing[]
-  fullShipments FullShipment[]
-  salesReports  SalesReport[]
+  sales           Sale[]
+  listings        MlListing[]
+  fullShipments   FullShipment[]
+  salesReports    SalesReport[]
+  simulatedOrders MlSimulatedOrder[]
 
   @@map("mercadolibre_accounts")
 }
@@ -275,43 +278,43 @@ model ImportDraft {
 }
 
 model Purchase {
-  id           String         @id @default(cuid())
-  productId    String
-  product      Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id                 String         @id @default(cuid())
+  productId          String
+  product            Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
   /// The supplier order this line came from. Null for one-off purchases
   /// registered by hand, which are an order of one.
-  orderId      String?
-  order        PurchaseOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  quantity     Int
+  orderId            String?
+  order              PurchaseOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  quantity           Int
   /// Supplier price for ONE unit, before the order's tax & shipping.
-  unitPriceUsd Float          @default(0)
+  unitPriceUsd       Float          @default(0)
   /// This line's share of the order's tax, for the whole line (not per unit).
   /// Stored rather than derived: `unitCostUsd` below is overwritten with the
   /// freight-inclusive figure when the shipment is costed, so the only way the
   /// price/tax split survives is to keep it on the record.
-  taxUsd       Float          @default(0)
+  taxUsd             Float          @default(0)
   /// This line's share of the order's shipping, for the whole line. The
   /// SUPPLIER's shipping — USA → Argentina freight lives on the batch.
-  shippingUsd  Float          @default(0)
+  shippingUsd        Float          @default(0)
   /// Cost of one unit for FIFO and profit: price + tax + shipping at import
   /// time, then rewritten by `costShipment` with import freight folded in.
   /// `unitPriceUsd + taxUsd + shippingUsd` is what the supplier billed, and
   /// stays put; this one moves.
-  unitCostUsd  Float
-  totalCostUsd Float
-  supplier     String?
-  invoiceUrl   String?
-  status       PurchaseStatus @default(PURCHASED)
-  purchasedAt  DateTime       @default(now())
+  unitCostUsd        Float
+  totalCostUsd       Float
+  supplier           String?
+  invoiceUrl         String?
+  status             PurchaseStatus @default(PURCHASED)
+  purchasedAt        DateTime       @default(now())
   /// When the goods physically arrived. Goods from one order don't always land
   /// together, so a partial arrival splits the line (see `registerArrival`):
   /// every row carries a single date, never "some of it on each".
-  arrivedAt    DateTime?
+  arrivedAt          DateTime?
   /// When the goods are EXPECTED at the courier — a guess entered at import
   /// and revised by hand. Purely informational: unlike `arrivedAt` it never
   /// moves status or stock.
   estimatedArrivalAt DateTime?
-  createdAt    DateTime       @default(now())
+  createdAt          DateTime       @default(now())
 
   batches InventoryBatch[]
 
@@ -643,6 +646,29 @@ model InventoryMovement {
 /// processed sale deafen us to its own cancellation. `sent` is stable across
 /// ML's delivery retries but differs per state change, which is exactly the
 /// line we want to dedupe on.
+/// A made-up Mercado Libre order, for exercising the webhook pipeline end to end.
+///
+/// ML's notification only points at a resource (`/orders/<id>`); the app then
+/// GETs the order from ML and its payments from Mercado Pago. The Simulator posts
+/// that same notification to our own webhook, and `processOrder` reads the order
+/// and payment from here instead of the APIs whenever the id is one of these.
+/// Both blobs are stored in the exact shape the APIs return them.
+model MlSimulatedOrder {
+  /// The fake ML order id — also the id in the notification's `resource`.
+  id        String              @id
+  accountId String
+  account   MercadoLibreAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// `GET /orders/<id>` response.
+  order     Json
+  /// `GET /v1/payments/<id>` responses (Mercado Pago), one per order payment.
+  payments  Json
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@index([accountId])
+  @@map("ml_simulated_orders")
+}
+
 model WebhookEvent {
   /// `topic|resource|sent`. A single non-null column rather than a compound
   /// unique over `sentAt`, because Postgres treats NULLs as distinct — a

@@ -1,6 +1,6 @@
 'use client'
 
-import { useTransition } from 'react'
+import { useOptimistic, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ExternalLink, Trash2 } from 'lucide-react'
@@ -36,29 +36,40 @@ export function ImportDrafts({
 }) {
   const t = useTranslations('ImportDrafts')
   const router = useRouter()
-  const [pending, startTransition] = useTransition()
+  const tCommon = useTranslations('Common')
+  const [, startTransition] = useTransition()
+  // A discarded draft leaves the list at once. If the discard fails the
+  // transition ends with the server's list unchanged, and the row comes back.
+  const [visible, hide] = useOptimistic(drafts, (list, id: string) =>
+    list.filter((d) => d.id !== id),
+  )
 
   function onDiscard(id: string) {
     startTransition(async () => {
-      const res = await discardImportDraft(id)
-      if (!res.ok) {
-        toast.error(res.error)
-        return
+      hide(id)
+      try {
+        const res = await discardImportDraft(id)
+        if (!res.ok) {
+          toast.error(res.error)
+          return
+        }
+        toast.success(t('discarded'))
+        if (id === activeId) router.push('/purchases/import')
+        else router.refresh()
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
-      toast.success(t('discarded'))
-      if (id === activeId) router.push('/purchases/import')
-      else router.refresh()
     })
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('title', { count: drafts.length })}</CardTitle>
+        <CardTitle>{t('title', { count: visible.length })}</CardTitle>
         <p className="text-sm text-muted-foreground">{t('description')}</p>
       </CardHeader>
       <CardContent className="space-y-2">
-        {drafts.map((d) => (
+        {visible.map((d) => (
           <div
             key={d.id}
             className={cn(
@@ -95,7 +106,6 @@ export function ImportDrafts({
                 size="icon"
                 className="size-8"
                 title={t('discard')}
-                disabled={pending}
                 onClick={() => onDiscard(d.id)}
               >
                 <Trash2 className="size-4" />

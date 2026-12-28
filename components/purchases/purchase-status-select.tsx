@@ -1,8 +1,7 @@
 'use client'
 
-import { useTransition } from 'react'
-import { toast } from 'sonner'
 import { useTranslations } from 'next-intl'
+import { useOptimisticValue } from '@/lib/hooks/use-server-action'
 import { PurchaseStatus } from '@prisma/client'
 import {
   Select,
@@ -23,25 +22,22 @@ export function PurchaseStatusSelect({
 }) {
   const t = useTranslations('Status')
   const tCommon = useTranslations('Common')
-  const [isPending, startTransition] = useTransition()
+  // Shows the picked status at once; falls back to the saved one if the save fails.
+  const { value, isPending, commit } = useOptimisticValue<string>(status)
 
-  function onChange(value: string) {
-    startTransition(async () => {
-      const result = await updatePurchaseStatus(purchaseId, value as PurchaseStatus)
-      if (result.ok) toast.success(tCommon('statusUpdated'))
-      else toast.error(result.error)
-    })
+  function onChange(next: string) {
+    commit(next, () => updatePurchaseStatus(purchaseId, next as PurchaseStatus), tCommon('statusUpdated'))
   }
 
   return (
-    <Select value={status} onValueChange={onChange} disabled={isPending}>
-      <SelectTrigger className="h-8 w-36">
+    <Select value={value} onValueChange={onChange} disabled={isPending}>
+      <SelectTrigger className="h-8 w-36" loading={isPending}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {PURCHASE_STATUS_VALUES.map((value) => (
-          <SelectItem key={value} value={value}>
-            {t(value)}
+        {PURCHASE_STATUS_VALUES.map((option) => (
+          <SelectItem key={option} value={option}>
+            {t(option)}
           </SelectItem>
         ))}
       </SelectContent>

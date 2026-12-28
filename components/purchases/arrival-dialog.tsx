@@ -55,12 +55,16 @@ export function ArrivalDialog({
 
   function onSubmit() {
     startTransition(async () => {
-      const result = await registerArrival({ purchaseId, arrivedAt: date, quantity: n })
-      if (result.ok) {
-        toast.success(rest > 0 ? t('splitDone', { arrived: n, rest }) : t('saved'))
-        setOpen(false)
-      } else {
-        toast.error(result.error)
+      try {
+        const result = await registerArrival({ purchaseId, arrivedAt: date, quantity: n })
+        if (result.ok) {
+          toast.success(rest > 0 ? t('splitDone', { arrived: n, rest }) : t('saved'))
+          setOpen(false)
+        } else {
+          toast.error(result.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -115,7 +119,7 @@ export function ArrivalDialog({
         </div>
 
         <DialogFooter>
-          <Button onClick={onSubmit} disabled={isPending || !date || !(n > 0 && n <= quantity)}>
+          <Button onClick={onSubmit} loading={isPending} disabled={!date || !(n > 0 && n <= quantity)}>
             {isPending ? tCommon('saving') : tCommon('save')}
           </Button>
         </DialogFooter>

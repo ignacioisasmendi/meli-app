@@ -1,6 +1,6 @@
 import 'server-only'
 import { prisma } from '@/lib/prisma'
-import { getInTransit, stockViewFrom } from '@/lib/inventory/stock'
+import { getBatchLocations, stockViewFrom } from '@/lib/inventory/stock'
 import { netProfitUsd, netRevenueArs } from '@/lib/inventory/returns'
 import { getUsdArsRate } from '@/lib/settings'
 
@@ -18,19 +18,19 @@ export async function getInventoryReport(): Promise<InventoryReportRow[]> {
     where: { archived: false },
     orderBy: { name: 'asc' },
   })
-  return Promise.all(
-    products.map(async (p) => {
-      const view = stockViewFrom(p, await getInTransit(p.id))
-      return {
-        sku: p.sku,
-        name: p.name,
-        available: view.available,
-        inTransit: view.inTransit,
-        reserved: view.reserved,
-        valueUsd: view.available * p.averageCostUsd,
-      }
-    })
-  )
+  // Two grouped queries for the whole catalog rather than one per product.
+  const locations = await getBatchLocations(products.map((p) => p.id))
+  return products.map((p) => {
+    const view = stockViewFrom(p, locations.get(p.id)!.inTransit)
+    return {
+      sku: p.sku,
+      name: p.name,
+      available: view.available,
+      inTransit: view.inTransit,
+      reserved: view.reserved,
+      valueUsd: view.available * p.averageCostUsd,
+    }
+  })
 }
 
 export interface SalesReportRow {

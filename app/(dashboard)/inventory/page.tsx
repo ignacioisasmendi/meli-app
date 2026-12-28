@@ -154,7 +154,6 @@ export default async function InventoryPage() {
           <TabsTrigger value="inTransit">{t('inTransit')}</TabsTrigger>
           <TabsTrigger value="received">{t('received')}</TabsTrigger>
           <TabsTrigger value="full">{t('full')}</TabsTrigger>
-          <TabsTrigger value="reserved">{t('reserved')}</TabsTrigger>
         </TabsList>
         <TabsContent value="inTransit" className="mt-4">
           <InventoryTable rows={rows} column="inTransit" />
@@ -164,9 +163,6 @@ export default async function InventoryPage() {
         </TabsContent>
         <TabsContent value="full" className="mt-4">
           <InventoryTable rows={rows} column="full" />
-        </TabsContent>
-        <TabsContent value="reserved" className="mt-4">
-          <InventoryTable rows={rows} column="reserved" />
         </TabsContent>
       </Tabs>
     </div>

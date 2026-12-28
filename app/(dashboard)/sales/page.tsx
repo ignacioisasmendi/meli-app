@@ -1,8 +1,9 @@
 import { getTranslations } from 'next-intl/server'
-import { SaleStatus } from '@prisma/client'
+import { SaleSource, SaleStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { StatusBadge } from '@/components/dashboard/status-badge'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import {
   Table,
@@ -120,7 +121,14 @@ export default async function SalesPage() {
                   <TableCell className="text-muted-foreground">
                     {formatDateTime(s.soldAt)}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{s.saleNumber}</TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {s.saleNumber}
+                    {s.source === SaleSource.SIMULATED && (
+                      <Badge variant="outline" className="ml-2 font-sans">
+                        {t('simulated')}
+                      </Badge>
+                    )}
+                  </TableCell>
                   <TableCell className="font-medium">
                     {s.product.name}
                     <span className="ml-2 font-mono text-xs text-muted-foreground">

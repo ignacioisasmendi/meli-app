@@ -1,7 +1,22 @@
 import 'server-only'
+import { cache } from 'react'
 import { startOfDay, startOfMonth, subDays, format } from 'date-fns'
 import { prisma } from '@/lib/prisma'
-import { getInTransit, stockViewFrom, IN_TRANSIT_STATUSES } from '@/lib/inventory/stock'
+import { getBatchLocations, stockViewFrom, IN_TRANSIT_STATUSES } from '@/lib/inventory/stock'
+
+/**
+ * Every active product with its available units, in three queries whatever the
+ * catalog size. Cached per request: the KPI row and the low-stock card both
+ * need it, and on the dashboard they render side by side.
+ */
+const getAvailableStock = cache(async () => {
+  const products = await prisma.product.findMany({ where: { archived: false } })
+  const locations = await getBatchLocations(products.map((p) => p.id))
+  return products.map((p) => ({
+    product: p,
+    available: stockViewFrom(p, locations.get(p.id)!.inTransit).available,
+  }))
+})
 
 /** Columns every revenue/profit aggregate needs to net cancellations out. */
 const REVERSAL_AWARE_SUMS = {
@@ -30,7 +45,7 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
   // Reversals are netted arithmetically rather than filtered out: gross figures
   // and their refunds sit on the same row, so `SUM(gross) - SUM(refunded)` keeps
   // every metric a single aggregate and gets partial returns right for free.
-  const [today, month, products, inTransitAgg, byAccount, accounts] = await Promise.all([
+  const [today, month, stock, inTransitAgg, byAccount, accounts] = await Promise.all([
     prisma.sale.aggregate({
       where: { soldAt: { gte: dayStart } },
       _sum: REVERSAL_AWARE_SUMS,
@@ -39,7 +54,7 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
       where: { soldAt: { gte: monthStart } },
       _sum: REVERSAL_AWARE_SUMS,
     }),
-    prisma.product.findMany({ where: { archived: false } }),
+    getAvailableStock(),
     prisma.inventoryBatch.aggregate({
       where: { status: { in: IN_TRANSIT_STATUSES } },
       _sum: { remainingQuantity: true },
@@ -55,10 +70,9 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
 
   let inventoryValueUsd = 0
   let lowStockCount = 0
-  for (const p of products) {
-    const view = stockViewFrom(p, await getInTransit(p.id))
-    inventoryValueUsd += view.available * p.averageCostUsd
-    if (view.available <= p.minStock) lowStockCount++
+  for (const { product: p, available } of stock) {
+    inventoryValueUsd += available * p.averageCostUsd
+    if (available <= p.minStock) lowStockCount++
   }
 
   const nameById = new Map(accounts.map((a) => [a.id, a.nickname]))
@@ -94,15 +108,12 @@ export async function getRecentSales(limit = 6) {
 }
 
 export async function getLowStockProducts(limit = 6) {
-  const products = await prisma.product.findMany({ where: { archived: false } })
-  const rows = await Promise.all(
-    products.map(async (p) => ({
-      id: p.id,
-      name: p.name,
-      minStock: p.minStock,
-      available: stockViewFrom(p, await getInTransit(p.id)).available,
-    }))
-  )
+  const rows = (await getAvailableStock()).map(({ product: p, available }) => ({
+    id: p.id,
+    name: p.name,
+    minStock: p.minStock,
+    available,
+  }))
   return rows
     .filter((r) => r.available <= r.minStock)
     .sort((a, b) => a.available - b.available)

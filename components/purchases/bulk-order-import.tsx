@@ -498,7 +498,7 @@ export function BulkOrderImport({
                 {duplicates.size > 0 && (
                   <span className="text-sm text-destructive">{t('removeDuplicates')}</span>
                 )}
-                <Button onClick={onImport} disabled={pending || duplicates.size > 0}>
+                <Button onClick={onImport} loading={pending} disabled={duplicates.size > 0}>
                   {pending ? t('importing') : t('importOrders', { count: drafts.length })}
                 </Button>
               </div>

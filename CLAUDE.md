@@ -47,7 +47,11 @@ missing-config error almost always means a missing env var, not a code bug.
   the status + money side and calls `reverseSale` in `stock.ts` for the stock side.
 - **`lib/mercadolibre/`** — `oauth.ts`, `client.ts` (per-account `mlGet` with auto token
   refresh), `sync.ts` (`processOrder` = idempotent order→sale pipeline, incl. cancellation;
-  `processClaim` = returns/refunds; `syncAccountListings`).
+  `processClaim` = returns/refunds; `syncAccountListings`), `simulator.ts` (the
+  `/simulator` page: stores a fake order + MP payment as `MlSimulatedOrder` in the
+  APIs' own response shape and POSTs ML's exact `orders_v2` notification to our
+  webhook; `processOrder` reads that fixture instead of calling ML, and books the
+  sale with `source: SIMULATED`).
 - **`lib/telegram/`** — `client.ts` (`sendTelegramMessage`, never throws) + `messages.ts`.
 - **`lib/imports/`** — `amazon-order.ts` (types + total reconciliation, dependency-free),
   `amazon-screenshot.ts` (Claude vision extraction, server only),
@@ -72,6 +76,11 @@ missing-config error almost always means a missing env var, not a code bug.
 - A reversed sale keeps its gross figures; `refundedArs` / `reversedProfitUsd` sit beside
   them so every aggregate can net out with `SUM(gross) - SUM(reversed)` in one query. Use
   `netRevenueArs` / `netProfitUsd` from `lib/inventory/returns.ts` for per-row reads.
+- Editing/deleting a purchase goes through `revisePurchase` / `removePurchase` in `stock.ts`:
+  both refuse once a unit was sold or sent to Full (`purchaseEditBlocker`). A
+  `PurchaseOrder`'s `taxUsd`/`shippingUsd` header always equals the sum of its lines —
+  `syncOrderTotals` in `actions/purchases.ts` re-sums it (and drops an empty order) after
+  any line joins, leaves or is repriced.
 - Returned goods only re-enter stock at `receiveReturn` (physical receipt), never when the
   claim opens — otherwise units still in the mail would look sellable.
 - Money: ML revenue is ARS; cost/profit are USD via `getUsdArsRate()` — the Saldo
@@ -87,8 +96,31 @@ missing-config error almost always means a missing env var, not a code bug.
   profit read. Import freight belongs to the batch, not to the order.
 - shadcn/ui in `components/ui` (Tailwind v4, "new-york"). Match existing component patterns.
 
+## Loading states
+
+- Every route has a `loading.tsx` built from `components/dashboard/skeletons.tsx`, shaped
+  like the page. Pages are `force-dynamic`, so without it Next prefetches nothing and a
+  click freezes until the whole page renders. `(dashboard)/error.tsx` and `not-found.tsx`
+  keep failures inside the app shell.
+- Pages with independent widgets stream them: one async component per widget, each in its
+  own `<Suspense>` with a same-size skeleton (see `dashboard-sections.tsx`, reports tabs).
+- Buttons that run an action take `loading={isPending}` (spinner + disabled). When several
+  buttons share one transition, track which was pressed so only it spins.
+- Run actions through `useServerAction` (`lib/hooks/use-server-action.ts`), or wrap the
+  transition in try/catch: a throw inside a transition reaches `error.tsx` and replaces the
+  page instead of showing a toast.
+- A server-owned value edited in place (status/link selects) uses `useOptimisticValue`: it
+  shows the pick at once and falls back on its own if the save fails. Pass
+  `loading={isPending}` to `SelectTrigger`.
+- URL-driven filters/search wrap controls and results in `PendingScope` /
+  `PendingContent` (`components/dashboard/pending-scope.tsx`): same-route navigations keep
+  the old results on screen, so they must visibly dim while reloading.
+- Never compute per-product stock in a loop (`getInTransit` per row): use
+  `getBatchLocations` for lists.
+
 ## Adding a feature
 
 1. Server Action in `actions/<feature>.ts` (guard + validate + revalidate).
 2. Page in `app/(dashboard)/<feature>/` (+ nav entry in `lib/nav.ts`).
 3. Client interactivity in `components/<feature>/` ('use client').
+4. A `loading.tsx` next to the page (see "Loading states").

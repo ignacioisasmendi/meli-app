@@ -1,8 +1,7 @@
 'use client'
 
-import { useTransition } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { toast } from 'sonner'
+import { useOptimisticValue } from '@/lib/hooks/use-server-action'
 import {
   Select,
   SelectContent,
@@ -16,18 +15,16 @@ import type { Locale } from '@/i18n/request'
 export function LocaleSwitcher() {
   const locale = useLocale()
   const t = useTranslations('Settings')
-  const [isPending, startTransition] = useTransition()
+  // The new language shows as picked while the whole app re-renders in it.
+  const { value, isPending, commit } = useOptimisticValue<string>(locale)
 
-  function onChange(value: string) {
-    startTransition(async () => {
-      const result = await setLocale(value as Locale)
-      if (!result.ok) toast.error(result.error)
-    })
+  function onChange(next: string) {
+    commit(next, () => setLocale(next as Locale))
   }
 
   return (
-    <Select defaultValue={locale} onValueChange={onChange} disabled={isPending}>
-      <SelectTrigger className="w-48">
+    <Select value={value} onValueChange={onChange} disabled={isPending}>
+      <SelectTrigger className="w-48" loading={isPending}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

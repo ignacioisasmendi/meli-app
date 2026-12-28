@@ -2,7 +2,14 @@
 
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { AllocationBasis, BatchStatus, PurchaseStatus, ShipmentStatus } from '@prisma/client'
+import {
+  AllocationBasis,
+  BatchStatus,
+  Prisma,
+  PurchaseStatus,
+  ShipmentStatus,
+  type Shipment,
+} from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/session'
 import {
@@ -34,8 +41,29 @@ function revalidateShipment(id?: string) {
   revalidatePath('/products')
 }
 
-export async function createShipment(formData: FormData): Promise<ActionResult> {
+const linesSchema = z.array(
+  z.object({
+    batchId: z.string().min(1),
+    quantity: z.coerce.number().int().positive('Quantity must be positive'),
+  })
+)
+
+type PurchaseLine = z.infer<typeof linesSchema>[number]
+
+/**
+ * Creates a box, optionally with purchases already in it — same rules as
+ * `addPurchasesToShipment`, in the same transaction, so a bad line leaves no
+ * empty shipment behind.
+ */
+export async function createShipment(
+  formData: FormData,
+  lines: z.input<typeof linesSchema> = []
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   await requireUser()
+  const parsedLines = linesSchema.safeParse(lines)
+  if (!parsedLines.success) {
+    return { ok: false, error: parsedLines.error.issues[0]?.message ?? 'Invalid input' }
+  }
   const parsed = shipmentSchema.safeParse({
     code: formData.get('code'),
     courier: formData.get('courier'),
@@ -50,18 +78,27 @@ export async function createShipment(formData: FormData): Promise<ActionResult> 
   const clash = await prisma.shipment.findUnique({ where: { code: parsed.data.code } })
   if (clash) return { ok: false, error: `Shipment "${parsed.data.code}" already exists` }
 
-  await prisma.shipment.create({
-    data: {
-      code: parsed.data.code,
-      courier: parsed.data.courier || null,
-      basis: parsed.data.basis,
-      estimatedUsd: parsed.data.estimatedUsd,
-      notes: parsed.data.notes || null,
-    },
-  })
+  let id: string
+  try {
+    id = await prisma.$transaction(async (tx) => {
+      const shipment = await tx.shipment.create({
+        data: {
+          code: parsed.data.code,
+          courier: parsed.data.courier || null,
+          basis: parsed.data.basis,
+          estimatedUsd: parsed.data.estimatedUsd,
+          notes: parsed.data.notes || null,
+        },
+      })
+      await putPurchasesInShipment(tx, shipment, parsedLines.data)
+      return shipment.id
+    })
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Could not create the shipment' }
+  }
 
-  revalidateShipment()
-  return { ok: true }
+  revalidateShipment(id)
+  return { ok: true, id }
 }
 
 export async function updateShipment(id: string, formData: FormData): Promise<ActionResult> {
@@ -203,14 +240,7 @@ export async function assignBatches(
 
 const addPurchasesSchema = z.object({
   shipmentId: z.string().min(1),
-  lines: z
-    .array(
-      z.object({
-        batchId: z.string().min(1),
-        quantity: z.coerce.number().int().positive('Quantity must be positive'),
-      })
-    )
-    .min(1, 'Select at least one purchase'),
+  lines: linesSchema.min(1, 'Select at least one purchase'),
 })
 
 /**
@@ -219,6 +249,52 @@ const addPurchasesSchema = z.object({
  * the rest become a new purchase that stays unassigned with the same arrival
  * date — for the same line reaching the courier on different days.
  */
+async function putPurchasesInShipment(
+  tx: Prisma.TransactionClient,
+  shipment: Shipment,
+  lines: PurchaseLine[]
+) {
+  for (const line of lines) {
+    const batch = await tx.inventoryBatch.findUnique({
+      where: { id: line.batchId },
+      include: { purchase: { include: { batches: true } } },
+    })
+    if (!batch || batch.shipmentId || !IN_TRANSIT_STATUSES.includes(batch.status)) {
+      throw new Error('One of the selected purchases is no longer available')
+    }
+    if (line.quantity > batch.quantity) {
+      throw new Error(`Only ${batch.quantity} units left in that purchase`)
+    }
+    if (line.quantity < batch.quantity) {
+      if (batch.purchase) {
+        await splitPurchase(tx, batch.purchase, line.quantity, {
+          arrivedAt: batch.purchase.arrivedAt,
+        })
+      } else {
+        await splitBatch(tx, batch, batch.quantity - line.quantity)
+      }
+    }
+
+    // An open box is still being packed at the courier, so goods that
+    // already reached it don't go back to "purchased".
+    const status =
+      shipment.status === ShipmentStatus.OPEN && batch.status === BatchStatus.IN_USA
+        ? BatchStatus.IN_USA
+        : SHIPMENT_TO_BATCH_STATUS[shipment.status]
+    await tx.inventoryBatch.update({
+      where: { id: batch.id },
+      data: { shipmentId: shipment.id, status },
+    })
+    if (batch.purchaseId) {
+      await tx.purchase.update({
+        where: { id: batch.purchaseId },
+        data: { status: status as unknown as PurchaseStatus },
+      })
+    }
+  }
+}
+
+/** Puts purchases into an existing, not-yet-costed shipment. */
 export async function addPurchasesToShipment(
   input: z.input<typeof addPurchasesSchema>
 ): Promise<ActionResult> {
@@ -236,43 +312,7 @@ export async function addPurchasesToShipment(
   }
 
   try {
-    await prisma.$transaction(async (tx) => {
-      for (const line of lines) {
-        const batch = await tx.inventoryBatch.findUnique({
-          where: { id: line.batchId },
-          include: { purchase: { include: { batches: true } } },
-        })
-        if (!batch || batch.shipmentId || !IN_TRANSIT_STATUSES.includes(batch.status)) {
-          throw new Error('One of the selected purchases is no longer available')
-        }
-        if (line.quantity > batch.quantity) {
-          throw new Error(`Only ${batch.quantity} units left in that purchase`)
-        }
-        if (line.quantity < batch.quantity) {
-          if (batch.purchase) {
-            await splitPurchase(tx, batch.purchase, line.quantity, {
-              arrivedAt: batch.purchase.arrivedAt,
-            })
-          } else {
-            await splitBatch(tx, batch, batch.quantity - line.quantity)
-          }
-        }
-
-        // An open box is still being packed at the courier, so goods that
-        // already reached it don't go back to "purchased".
-        const status =
-          shipment.status === ShipmentStatus.OPEN && batch.status === BatchStatus.IN_USA
-            ? BatchStatus.IN_USA
-            : SHIPMENT_TO_BATCH_STATUS[shipment.status]
-        await tx.inventoryBatch.update({ where: { id: batch.id }, data: { shipmentId, status } })
-        if (batch.purchaseId) {
-          await tx.purchase.update({
-            where: { id: batch.purchaseId },
-            data: { status: status as unknown as PurchaseStatus },
-          })
-        }
-      }
-    })
+    await prisma.$transaction((tx) => putPurchasesInShipment(tx, shipment, lines))
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Could not add purchases' }
   }

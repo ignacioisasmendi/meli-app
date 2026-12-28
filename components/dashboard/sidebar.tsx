@@ -1,11 +1,21 @@
 'use client'
 
-import Link from 'next/link'
+import Link, { useLinkStatus } from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Boxes } from 'lucide-react'
+import { Boxes, type LucideIcon } from 'lucide-react'
+import { Spinner } from '@/components/ui/spinner'
 import { NAV_ITEMS } from '@/lib/nav'
 import { cn } from '@/lib/utils'
+
+/**
+ * The item's icon, or a spinner of the same size while its page is on the way
+ * — the click is acknowledged in place even when the route wasn't prefetched.
+ */
+function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
+  const { pending } = useLinkStatus()
+  return pending ? <Spinner /> : <Icon className="size-4" />
+}
 
 export function Sidebar() {
   const pathname = usePathname()
@@ -23,7 +33,6 @@ export function Sidebar() {
       <nav className="flex flex-1 flex-col gap-1 p-3">
         {NAV_ITEMS.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
-          const Icon = item.icon
           return (
             <Link
               key={item.href}
@@ -35,7 +44,7 @@ export function Sidebar() {
                   : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
               )}
             >
-              <Icon className="size-4" />
+              <NavIcon icon={item.icon} />
               {t(item.labelKey)}
             </Link>
           )

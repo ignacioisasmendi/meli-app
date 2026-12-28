@@ -106,3 +106,37 @@ export async function setProductArchived(
   revalidatePath(`/products/${id}`)
   return { ok: true }
 }
+
+/**
+ * Deletes a product for good — only one with no history, since deleting it
+ * would cascade away its purchases, batches and sales. Anything that ever moved
+ * stock should be archived instead, which hides it but keeps the books intact.
+ */
+export async function deleteProduct(id: string): Promise<ActionResult> {
+  await requireUser()
+  const product = await prisma.product.findUnique({
+    where: { id },
+    select: {
+      currentStock: true,
+      totalSold: true,
+      _count: { select: { purchases: true, batches: true, sales: true, listings: true } },
+    },
+  })
+  if (!product) return { ok: false, error: 'Product not found' }
+
+  const { purchases, batches, sales, listings } = product._count
+  if (purchases + batches + sales > 0 || product.currentStock !== 0 || product.totalSold !== 0) {
+    return {
+      ok: false,
+      error: 'This product has purchases, stock or sales — archive it instead of deleting it',
+    }
+  }
+  if (listings > 0) {
+    return { ok: false, error: 'This product is linked to a Mercado Libre listing — unlink it first' }
+  }
+
+  await prisma.product.delete({ where: { id } })
+  revalidatePath('/products')
+  revalidatePath('/inventory')
+  return { ok: true }
+}
