@@ -1,8 +1,7 @@
 'use client'
 
-import { useTransition } from 'react'
-import { toast } from 'sonner'
 import { useTranslations } from 'next-intl'
+import { useOptimisticValue } from '@/lib/hooks/use-server-action'
 import {
   Select,
   SelectContent,
@@ -24,24 +23,20 @@ export function ListingLinkSelect({
   products: { id: string; name: string; sku: string }[]
 }) {
   const t = useTranslations('ListingLinkSelect')
-  const [isPending, startTransition] = useTransition()
+  // The chosen product shows at once; falls back if the link can't be saved.
+  const { value, isPending, commit } = useOptimisticValue(productId ?? UNLINKED)
 
-  function onChange(value: string) {
-    const next = value === UNLINKED ? null : value
-    startTransition(async () => {
-      const result = await linkListing(listingId, next)
-      if (result.ok) toast.success(t('listingUpdated'))
-      else toast.error(result.error)
-    })
+  function onChange(next: string) {
+    commit(next, () => linkListing(listingId, next === UNLINKED ? null : next), t('listingUpdated'))
   }
 
   return (
     <Select
-      value={productId ?? UNLINKED}
+      value={value}
       onValueChange={onChange}
       disabled={isPending}
     >
-      <SelectTrigger className="h-8 w-64">
+      <SelectTrigger className="h-8 w-64" loading={isPending}>
         <SelectValue placeholder={t('notLinked')} />
       </SelectTrigger>
       <SelectContent>

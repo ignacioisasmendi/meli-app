@@ -1,5 +1,5 @@
 import 'server-only'
-import type { MercadoLibreAccount } from '@prisma/client'
+import { SaleSource, type MercadoLibreAccount } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { applySale, recordSaleConsumption } from '@/lib/inventory/stock'
 import { checkLowStock } from '@/lib/inventory/alerts'
@@ -24,6 +24,7 @@ import {
   saleNumberOf,
   type MlOrder,
 } from '@/lib/mercadolibre/client'
+import { findSimulatedOrder, simulatedPayout } from '@/lib/mercadolibre/simulator'
 
 /**
  * Imports the account's listings and upserts MlListing rows. Auto-links a
@@ -99,7 +100,9 @@ export async function processOrder(
   account: MercadoLibreAccount,
   orderId: string
 ): Promise<{ status: 'created' | 'cancelled' | 'skipped'; reason?: string }> {
-  const order: MlOrder = await getOrder(account, orderId)
+  // A Simulator order isn't on ML; read the stored response instead of the API.
+  const simulated = await findSimulatedOrder(account.id, orderId)
+  const order: MlOrder = simulated?.order ?? (await getOrder(account, orderId))
   const mlOrderId = String(order.id)
   const cancelled = order.status === 'cancelled'
 
@@ -166,7 +169,7 @@ export async function processOrder(
   // Fetched before the transaction: a failure throws (the webhook event is marked
   // FAILED and ML's next notification for the order picks it up) rather than
   // booking a sale on a guessed payout. Nothing is booked until payment clears.
-  const payout = await getOrderPayout(account, order)
+  const payout = simulated ? simulatedPayout(simulated) : await getOrderPayout(account, order)
   if (!payout) return { status: 'skipped', reason: 'not_paid' }
 
   const quantity = line.quantity
@@ -196,6 +199,7 @@ export async function processOrder(
         costUsd,
         profitUsd: 0, // set below once rate is known
         soldAt,
+        source: simulated ? SaleSource.SIMULATED : SaleSource.WEBHOOK,
       },
     })
     // Remember which batches paid for this sale, so a later return can credit

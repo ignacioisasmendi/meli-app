@@ -16,14 +16,19 @@ export function RemoveProductButton({
   productId: string
 }) {
   const t = useTranslations('FullShipmentDetail')
+  const tCommon = useTranslations('Common')
   const router = useRouter()
   const [pending, startTransition] = useTransition()
 
   function onClick() {
     startTransition(async () => {
-      const res = await removeProductFromFull(fullShipmentId, productId)
-      if (res.ok) router.refresh()
-      else toast.error(res.error)
+      try {
+        const res = await removeProductFromFull(fullShipmentId, productId)
+        if (res.ok) router.refresh()
+        else toast.error(res.error)
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
+      }
     })
   }
 
@@ -33,7 +38,7 @@ export function RemoveProductButton({
       size="icon"
       className="size-7"
       onClick={onClick}
-      disabled={pending}
+      loading={pending}
       title={t('removeProduct')}
     >
       <X className="size-4" />

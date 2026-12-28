@@ -1,12 +1,15 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Trash2 } from 'lucide-react'
+import { ConfirmActionButton } from '@/components/dashboard/confirm-action-button'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { ArrivalDialog } from '@/components/purchases/arrival-dialog'
 import { EstimatedArrival } from '@/components/purchases/estimated-arrival'
 import { RelinkPurchaseDialog } from '@/components/purchases/relink-purchase-dialog'
+import { OrderEditDialog } from '@/components/purchases/order-edit-dialog'
 import { OrderStatusSelect } from '@/components/purchases/order-status-select'
+import { PurchaseRowActions } from '@/components/purchases/purchase-row-actions'
 import { PurchaseStatusSelect } from '@/components/purchases/purchase-status-select'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -20,7 +23,15 @@ import {
 } from '@/components/ui/table'
 import { prisma } from '@/lib/prisma'
 import { formatDate, formatUsd } from '@/lib/utils'
-import { getPurchaseOrder, lineCosts, summarizeOrder } from '@/lib/purchases'
+import {
+  dateInputValue,
+  editablePurchase,
+  getPurchaseOrder,
+  lineCosts,
+  purchaseLocked,
+  summarizeOrder,
+} from '@/lib/purchases'
+import { deletePurchaseOrder } from '@/actions/purchases'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,6 +51,7 @@ function Operator({ children }: { children: React.ReactNode }) {
 
 export default async function PurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getTranslations('PurchaseOrder')
+  const tEdit = await getTranslations('OrderEdit')
   const { id } = await params
   const [order, products] = await Promise.all([
     getPurchaseOrder(id),
@@ -52,6 +64,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   if (!order) notFound()
 
   const summary = summarizeOrder(order.purchases)
+  const anyLocked = order.purchases.some(purchaseLocked)
   // Freight columns only earn their space once a shipment has been costed.
   const hasFreight = summary.freightUsd > 0
 
@@ -72,6 +85,38 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
               orderId={order.id}
               status={summary.status}
               lineCount={summary.lineCount}
+            />
+            <OrderEditDialog
+              locked={anyLocked}
+              order={{
+                id: order.id,
+                orderNumber: order.orderNumber,
+                supplier: order.supplier,
+                purchasedAt: dateInputValue(order.purchasedAt),
+                taxUsd: order.taxUsd,
+                shippingUsd: order.shippingUsd,
+              }}
+            />
+            <ConfirmActionButton
+              title={tEdit('deleteTitle')}
+              description={
+                anyLocked
+                  ? tEdit('deleteLocked')
+                  : tEdit('deleteDescription', {
+                      number: order.orderNumber,
+                      count: summary.lineCount,
+                    })
+              }
+              confirmLabel={tEdit('delete')}
+              successMessage={tEdit('deleted')}
+              action={deletePurchaseOrder.bind(null, order.id)}
+              redirectTo="/purchases"
+              trigger={
+                <Button variant="outline" className="text-destructive hover:text-destructive">
+                  <Trash2 className="size-4" />
+                  {tEdit('delete')}
+                </Button>
+              }
             />
           </div>
         }
@@ -116,6 +161,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
               {hasFreight && <TableHead className="text-right">{t('landed')}</TableHead>}
               <TableHead>{t('shipment')}</TableHead>
               <TableHead>{t('status')}</TableHead>
+              <TableHead className="w-20" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -216,6 +262,12 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
                   <TableCell>
                     <PurchaseStatusSelect purchaseId={line.id} status={line.status} />
                   </TableCell>
+                  <TableCell>
+                    <PurchaseRowActions
+                      purchase={editablePurchase({ ...line, order })}
+                      locked={purchaseLocked(line)}
+                    />
+                  </TableCell>
                 </TableRow>
               )
             })}
@@ -243,8 +295,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
                   {formatUsd(summary.landedUsd)}
                 </TableCell>
               )}
-              {/* Shipment + Status */}
-              <TableCell colSpan={2} />
+              {/* Shipment + Status + actions */}
+              <TableCell colSpan={3} />
             </TableRow>
           </TableBody>
         </Table>

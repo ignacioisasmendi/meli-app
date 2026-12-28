@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
-import { Pencil } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { ShipmentStatus } from '@prisma/client'
+import { ConfirmActionButton } from '@/components/dashboard/confirm-action-button'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { AssignBatchesDialog } from '@/components/shipments/assign-batches-dialog'
 import { ShipmentCosting } from '@/components/shipments/shipment-costing'
@@ -12,6 +13,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { formatDate } from '@/lib/utils'
 import { getShipment } from '@/lib/inventory/shipment-costing'
 import { getUsdArsRate } from '@/lib/settings'
+import { deleteShipment } from '@/actions/shipments'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,6 +66,22 @@ export default async function ShipmentDetailPage({
                 </Button>
               }
             />
+            {!costed && (
+              <ConfirmActionButton
+                title={t('deleteTitle')}
+                description={t('deleteDescription')}
+                confirmLabel={t('delete')}
+                successMessage={t('deleted')}
+                action={deleteShipment.bind(null, shipment.id)}
+                redirectTo="/shipments"
+                trigger={
+                  <Button variant="outline" className="text-destructive hover:text-destructive">
+                    <Trash2 className="size-4" />
+                    {t('delete')}
+                  </Button>
+                }
+              />
+            )}
           </div>
         }
       />

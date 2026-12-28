@@ -72,7 +72,11 @@ export function FullShipmentFormDialog({
     setQuantities({})
     getReceivedStockForFull()
       .then(setProducts)
-      .catch(() => toast.error(t('couldNotLoadStock')))
+      .catch(() => {
+        // Close rather than leave the picker loading forever; reopening retries.
+        toast.error(t('couldNotLoadStock'))
+        setOpen(false)
+      })
   }
 
   function onSubmit(formData: FormData) {
@@ -178,7 +182,7 @@ export function FullShipmentFormDialog({
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={isPending || !accountId || !valid}>
+            <Button type="submit" loading={isPending} disabled={!accountId || !valid}>
               {isPending ? tCommon('saving') : editing ? tCommon('saveChanges') : t('createFullShipment')}
             </Button>
           </DialogFooter>

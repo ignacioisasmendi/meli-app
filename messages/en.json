@@ -11,7 +11,8 @@
     "fullShipments": "Full",
     "sales": "Sales",
     "accounts": "Accounts",
-    "reports": "Reports"
+    "reports": "Reports",
+    "simulator": "Simulator"
   },
   "Topbar": {
     "settings": "Settings",
@@ -25,7 +26,17 @@
     "cancel": "Cancel",
     "somethingWentWrong": "Something went wrong. Please try again.",
     "saveChanges": "Save changes",
-    "statusUpdated": "Status updated"
+    "statusUpdated": "Status updated",
+    "loading": "Loading…",
+    "searching": "Searching…",
+    "retry": "Try again",
+    "errorTitle": "This page couldn't load",
+    "errorDescription": "Something failed while loading the data. It's often a momentary connection problem.",
+    "notFoundTitle": "Not found",
+    "notFoundDescription": "What you're looking for doesn't exist or was removed.",
+    "backToDashboard": "Back to dashboard",
+    "downloading": "Downloading…",
+    "couldNotDownload": "Couldn't download the file. Please try again."
   },
   "Status": {
     "PURCHASED": "Purchased",
@@ -44,7 +55,10 @@
     "ARRIVED": "Arrived",
     "COSTED": "Costed",
     "SENT": "Sent",
-    "RECEIVED": "Received"
+    "RECEIVED": "Received",
+    "PROCESSED": "Processed",
+    "SKIPPED": "Skipped",
+    "FAILED": "Failed"
   },
   "AllocationBasis": {
     "WEIGHT": "By weight",
@@ -113,7 +127,9 @@
     "weight": "Weight",
     "grams": "{value} g",
     "received": "Received",
-    "full": "Full"
+    "full": "Full",
+    "showArchived": "Show archived",
+    "showActive": "Show active"
   },
   "ProductDetail": {
     "available": "Available",
@@ -139,7 +155,20 @@
     "noMovements": "No movements.",
     "received": "Received",
     "full": "Full",
-    "weight": "Weight"
+    "weight": "Weight",
+    "archived": "Archived",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "archiveTitle": "Archive product",
+    "unarchiveTitle": "Unarchive product",
+    "archiveDescription": "Hides it from the product list and pickers but keeps its whole history. You can unarchive it any time.",
+    "unarchiveDescription": "Shows it again in the product list and pickers.",
+    "archivedToast": "Product archived",
+    "unarchived": "Product unarchived",
+    "deleteTitle": "Delete product",
+    "delete": "Delete",
+    "deleted": "Product deleted",
+    "deleteDescription": "Only a product with no purchases, stock or sales can be deleted. If it has history, archive it. This cannot be undone."
   },
   "MovementType": {
     "PURCHASE": "Purchase",
@@ -170,7 +199,6 @@
     "totalAvailableValue": "Total available value: {value}",
     "available": "Available",
     "inTransit": "On the way",
-    "reserved": "Reserved",
     "product": "Product",
     "sku": "SKU",
     "qty": "Qty",
@@ -238,7 +266,8 @@
     "arrivedAt": "Arrival",
     "unitPrice": "Unit price",
     "priceWithTax": "{price} + {tax} tax",
-    "noPurchasesYet": "No purchases yet. Import an Amazon order to get started."
+    "noPurchasesYet": "No purchases yet. Import an Amazon order to get started.",
+    "actions": "Actions"
   },
   "PurchaseOrder": {
     "productCount": "{count, plural, one {# product} other {# products}}",
@@ -340,7 +369,10 @@
     "costModeTotal": "Total cost",
     "totalCostUsd": "Total cost (USD)",
     "derivedTotal": "Total: {value}",
-    "derivedUnit": "Unit cost: {value}"
+    "derivedUnit": "Unit cost: {value}",
+    "orderNumber": "Order number",
+    "orderNumberHint": "Optional. Files the purchase under that supplier order (created if it doesn't exist).",
+    "invoiceUrl": "Invoice link"
   },
   "OrderStatusSelect": {
     "linesUpdated": "{count, plural, one {# line updated} other {# lines updated}}",
@@ -421,7 +453,11 @@
     "costed": "Costed",
     "costedDescription": "Costed — freight is folded into every unit’s landed cost.",
     "openDescription": "Add the purchases travelling in this box, then enter the courier bill when it lands.",
-    "edit": "Edit"
+    "edit": "Edit",
+    "deleteTitle": "Delete shipment",
+    "delete": "Delete",
+    "deleted": "Shipment deleted",
+    "deleteDescription": "Deletes the box; the purchases in it are left without a shipment and nothing leaves stock. This cannot be undone."
   },
   "ShipmentForm": {
     "newShipment": "New shipment",
@@ -436,7 +472,8 @@
     "notesPlaceholder": "Tracking number, consolidator, anything worth remembering.",
     "createShipment": "Create shipment",
     "shipmentUpdated": "Shipment updated",
-    "shipmentCreated": "Shipment created"
+    "shipmentCreated": "Shipment created",
+    "purchases": "Purchases (optional)"
   },
   "ShipmentCosting": {
     "landedCostsUpdated": "{count, plural, one {Landed costs updated across # product} other {Landed costs updated across # products}} — stock is now in the warehouse",
@@ -545,7 +582,11 @@
     "products": "Products",
     "fromShipments": "From shipment",
     "noProductsIncluded": "No products in this box yet.",
-    "removeProduct": "Remove from this Full shipment"
+    "removeProduct": "Remove from this Full shipment",
+    "deleteTitle": "Delete Full shipment",
+    "delete": "Delete",
+    "deleted": "Full shipment deleted",
+    "deleteDescription": "Deletes the box; its units go back to received stock at the depot. This cannot be undone."
   },
   "Sales": {
     "title": "Sales",
@@ -565,7 +606,8 @@
     "noSalesYet": "No sales yet.",
     "ofTotal": "of {total}",
     "saleNumber": "Sale #",
-    "received": "Received"
+    "received": "Received",
+    "simulated": "Simulated"
   },
   "ReceiveReturn": {
     "returnRestocked": "Return restocked",
@@ -616,7 +658,10 @@
     "syncedListings": "{count, plural, one {Synced # listing} other {Synced # listings}}",
     "accountDisconnected": "Account disconnected",
     "syncListings": "Sync listings",
-    "disconnect": "Disconnect"
+    "disconnect": "Disconnect",
+    "syncing": "Syncing…",
+    "disconnectTitle": "Disconnect this account?",
+    "disconnectDescription": "Its orders will stop being imported. Past sales and listings are kept, and you can connect it again at any time."
   },
   "ListingLinkSelect": {
     "listingUpdated": "Listing updated",
@@ -744,9 +789,98 @@
     "submit": "Link",
     "done": "Purchase linked"
   },
+  "OrderEdit": {
+    "trigger": "Edit order",
+    "title": "Edit order",
+    "description": "Number, supplier and date apply to every line of the order.",
+    "orderNumber": "Order number",
+    "supplier": "Supplier",
+    "purchasedAt": "Purchase date",
+    "tax": "Total tax (USD)",
+    "shipping": "Total shipping (USD)",
+    "resplitHint": "Changing the tax or shipping re-splits it across the products by value, just like the import.",
+    "lockedHint": "A line was already sold or sent to Full, so the tax and shipping can no longer be re-split.",
+    "updated": "Order updated",
+    "deleteTitle": "Delete order",
+    "delete": "Delete order",
+    "deleted": "Order deleted",
+    "deleteDescription": "Deletes order {number} with {count, plural, one {its product} other {its # products}} and their batches, and takes them out of stock. This cannot be undone.",
+    "deleteLocked": "A line of this order was already sold or sent to Full, so the order cannot be deleted."
+  },
+  "PurchaseEdit": {
+    "trigger": "Edit purchase",
+    "title": "Edit purchase",
+    "quantity": "Quantity",
+    "unitPrice": "Unit price (USD)",
+    "tax": "Line tax (USD)",
+    "shipping": "Supplier shipping (USD)",
+    "lockedHint": "Units of this purchase were already sold or sent to Full, so its quantity and cost are frozen.",
+    "lineTotal": "Line billed total: {value}. Freight from a costed shipment stays per unit; re-cost the shipment to split it again.",
+    "lineHint": "Tax and shipping are for the whole line, not per unit.",
+    "supplier": "Supplier",
+    "orderNumber": "Order number",
+    "orderHint": "Moves this line to that supplier order (created if it doesn't exist). Empty = standalone purchase. To rename the whole order, edit it from its page.",
+    "purchasedAt": "Purchase date",
+    "invoiceUrl": "Invoice link",
+    "updated": "Purchase updated",
+    "deleteTitle": "Delete purchase",
+    "delete": "Delete",
+    "deleted": "Purchase deleted",
+    "deleteDescription": "Deletes the purchase of {count, plural, one {# unit} other {# units}} of {name} and its batch, and takes it out of stock. This cannot be undone.",
+    "deleteLocked": "Units of this purchase were already sold or sent to Full, so it cannot be deleted."
+  },
   "ProductPicker": {
     "newProduct": "+ New product",
     "search": "Search by name or SKU…",
     "noMatches": "No products match"
+  },
+  "Simulator": {
+    "title": "Simulator",
+    "description": "Simulate Mercado Libre purchases: posts the same notification ML sends to the webhook, and runs the real pipeline.",
+    "newOrder": "New purchase",
+    "newOrderDescription": "Creates a fake order + Mercado Pago payment in ML's response format, then POSTs an orders_v2 notification to /api/webhooks/mercadolibre.",
+    "listing": "Listing",
+    "pickListing": "Pick a listing…",
+    "unlinked": "not linked",
+    "linkedTo": "Linked to {name} ({sku}) · {stock} in stock",
+    "unlinkedHint": "Not linked to a product: the webhook will skip it as unmapped_item and send the Telegram alert.",
+    "quantity": "Quantity",
+    "unitPrice": "Unit price (ARS)",
+    "payment": "Payment",
+    "paymentApprovedOption": "Approved (paid)",
+    "paymentPendingOption": "Pending (payment_required)",
+    "feePercent": "ML fee (%)",
+    "shippingArs": "Seller shipping (ARS)",
+    "taxPercent": "Tax withheld (%)",
+    "buyerPays": "Buyer pays",
+    "youReceive": "you receive",
+    "simulate": "Simulate purchase",
+    "sending": "Sending…",
+    "warning": "This runs against the real database: a paid order books a real sale, consumes FIFO stock, sends Telegram messages and counts in metrics. Cancel the order to reverse it and put the stock back.",
+    "noListings": "No listings yet. Connect an account and sync its listings first.",
+    "orderSent": "Notification sent for order {orderId}",
+    "paymentApproved": "Payment approved, notification sent",
+    "orderCancelled": "Order cancelled, notification sent",
+    "notificationSent": "Notification sent",
+    "history": "Simulated orders",
+    "historyDescription": "The webhook answers immediately and processes in the background. Refresh to see the outcome.",
+    "refresh": "Refresh",
+    "date": "Date",
+    "orderId": "Order",
+    "item": "Item",
+    "qty": "Qty",
+    "total": "Total",
+    "orderStatus": "Order status",
+    "webhook": "Webhook",
+    "sale": "Sale",
+    "notBooked": "Not booked",
+    "noOrdersYet": "No simulated orders yet.",
+    "payloads": "Payloads ({count} notifications)",
+    "notificationAt": "Notification {date}",
+    "orderResponse": "GET /orders/{id} response",
+    "paymentResponse": "GET /v1/payments/{id} response (Mercado Pago)",
+    "approvePayment": "Approve payment",
+    "cancelOrder": "Cancel order",
+    "resend": "Resend notification"
   }
 }

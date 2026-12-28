@@ -56,15 +56,19 @@ export function PurchaseFormDialog({ products }: { products: ProductOption[] }) 
     formData.set('status', status)
     formData.set('costMode', costMode)
     startTransition(async () => {
-      const result = await registerPurchase(formData)
-      if (result.ok) {
-        toast.success(t('purchaseRegistered'))
-        setOpen(false)
-        setProductId('')
-        setQuantity('')
-        setCost('')
-      } else {
-        toast.error(result.error)
+      try {
+        const result = await registerPurchase(formData)
+        if (result.ok) {
+          toast.success(t('purchaseRegistered'))
+          setOpen(false)
+          setProductId('')
+          setQuantity('')
+          setCost('')
+        } else {
+          toast.error(result.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -77,7 +81,7 @@ export function PurchaseFormDialog({ products }: { products: ProductOption[] }) 
           {t('registerPurchase')}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <form action={onSubmit}>
           <DialogHeader>
             <DialogTitle>{t('registerPurchase')}</DialogTitle>
@@ -146,9 +150,21 @@ export function PurchaseFormDialog({ products }: { products: ProductOption[] }) 
               )}
             </div>
 
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="supplier">{t('supplier')}</Label>
+                <Input id="supplier" name="supplier" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="orderNumber">{t('orderNumber')}</Label>
+                <Input id="orderNumber" name="orderNumber" className="font-mono" />
+              </div>
+            </div>
+            <p className="-mt-2 text-xs text-muted-foreground">{t('orderNumberHint')}</p>
+
             <div className="grid gap-2">
-              <Label htmlFor="supplier">{t('supplier')}</Label>
-              <Input id="supplier" name="supplier" />
+              <Label htmlFor="invoiceUrl">{t('invoiceUrl')}</Label>
+              <Input id="invoiceUrl" name="invoiceUrl" type="url" placeholder="https://" />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -181,7 +197,7 @@ export function PurchaseFormDialog({ products }: { products: ProductOption[] }) 
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={isPending || !productId}>
+            <Button type="submit" loading={isPending} disabled={!productId}>
               {isPending ? tCommon('saving') : t('register')}
             </Button>
           </DialogFooter>

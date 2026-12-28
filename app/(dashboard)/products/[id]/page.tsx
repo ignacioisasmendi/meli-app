@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
-import { Pencil } from 'lucide-react'
+import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
+import { ConfirmActionButton } from '@/components/dashboard/confirm-action-button'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { ProductFormDialog } from '@/components/products/product-form-dialog'
 import { ProductThumb } from '@/components/products/product-thumb'
@@ -22,6 +23,7 @@ import { ON_HAND_STATUSES, getInFull, getInTransit, stockViewFrom } from '@/lib/
 import { StatusBadge } from '@/components/dashboard/status-badge'
 import { BatchStatusSelect } from '@/components/inventory/batch-status-select'
 import { BatchFullToggle } from '@/components/inventory/batch-full-toggle'
+import { deleteProduct, setProductArchived } from '@/actions/products'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,25 +34,27 @@ export default async function ProductDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
-  const t = await getTranslations('ProductDetail')
-  const tMove = await getTranslations('MovementType')
   const { id } = await params
-  const product = await prisma.product.findUnique({
-    where: { id },
-    include: {
-      batches: {
-        include: { shipment: { select: { id: true, code: true } } },
-        orderBy: { purchasedAt: 'desc' },
+  // The stock aggregates only need the id, so they run alongside the product
+  // read instead of after it.
+  const [t, tMove, product, inTransit, inFull] = await Promise.all([
+    getTranslations('ProductDetail'),
+    getTranslations('MovementType'),
+    prisma.product.findUnique({
+      where: { id },
+      include: {
+        batches: {
+          include: { shipment: { select: { id: true, code: true } } },
+          orderBy: { purchasedAt: 'desc' },
+        },
+        movements: { orderBy: { createdAt: 'desc' }, take: 50 },
       },
-      movements: { orderBy: { createdAt: 'desc' }, take: 50 },
-    },
-  })
+    }),
+    getInTransit(id),
+    getInFull(id),
+  ])
   if (!product) notFound()
 
-  const [inTransit, inFull] = await Promise.all([
-    getInTransit(product.id),
-    getInFull(product.id),
-  ])
   const view = stockViewFrom(product, inTransit, inFull)
   const stats = [
     STAT(t('inTransit'), view.inTransit),
@@ -66,26 +70,60 @@ export default async function ProductDetailPage({
   return (
     <div>
       <PageHeader
-        title={product.name}
+        title={product.archived ? `${product.name} · ${t('archived')}` : product.name}
         description={t('skuDescription', { sku: product.sku, brand: product.brand ? ` · ${product.brand}` : '' })}
         leading={<ProductThumb src={product.imageUrl} alt="" size={56} />}
         action={
-          <ProductFormDialog
-            product={{
-              id: product.id,
-              sku: product.sku,
-              name: product.name,
-              brand: product.brand,
-              minStock: product.minStock,
-              weightGrams: product.weightGrams,
-            }}
-            trigger={
-              <Button variant="outline">
-                <Pencil className="size-4" />
-                {t('edit')}
-              </Button>
-            }
-          />
+          <div className="flex gap-2">
+            <ProductFormDialog
+              product={{
+                id: product.id,
+                sku: product.sku,
+                name: product.name,
+                brand: product.brand,
+                minStock: product.minStock,
+                weightGrams: product.weightGrams,
+              }}
+              trigger={
+                <Button variant="outline">
+                  <Pencil className="size-4" />
+                  {t('edit')}
+                </Button>
+              }
+            />
+            <ConfirmActionButton
+              title={product.archived ? t('unarchiveTitle') : t('archiveTitle')}
+              description={product.archived ? t('unarchiveDescription') : t('archiveDescription')}
+              confirmLabel={product.archived ? t('unarchive') : t('archive')}
+              successMessage={product.archived ? t('unarchived') : t('archivedToast')}
+              action={setProductArchived.bind(null, product.id, !product.archived)}
+              destructive={false}
+              trigger={
+                <Button variant="outline">
+                  {product.archived ? (
+                    <ArchiveRestore className="size-4" />
+                  ) : (
+                    <Archive className="size-4" />
+                  )}
+                  {product.archived ? t('unarchive') : t('archive')}
+                </Button>
+              }
+            />
+            <ConfirmActionButton
+              title={t('deleteTitle')}
+              description={t('deleteDescription')}
+              confirmLabel={t('delete')}
+              successMessage={t('deleted')}
+              action={deleteProduct.bind(null, product.id)}
+              redirectTo="/products"
+              trigger={
+                <Button variant="outline" className="text-destructive hover:text-destructive">
+                  <Trash2 className="size-4" />
+                  {t('delete')}
+                </Button>
+              }
+            />
+          </div>
         }
       />
 

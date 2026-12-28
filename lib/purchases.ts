@@ -25,6 +25,9 @@ export const purchaseOrderWithLines = {
           freightUnitCostUsd: true,
           unitCostUsd: true,
           freightIsEstimate: true,
+          remainingQuantity: true,
+          fullShipmentId: true,
+          placedInFull: true,
           shipment: { select: { id: true, code: true } },
         },
       },
@@ -154,6 +157,57 @@ export function summarizeOrder(lines: PurchaseOrderLine[]): OrderSummary {
   }
 }
 
+/**
+ * True once a line's quantity and cost are frozen: some unit was sold (FIFO
+ * costed a sale from it) or went to Full. Mirrors `purchaseEditBlocker` in
+ * `lib/inventory/stock.ts`, which is what actually enforces it — this is only so
+ * the UI can say so up front.
+ */
+export function purchaseLocked(line: {
+  batches: {
+    quantity: number
+    remainingQuantity: number
+    fullShipmentId: string | null
+    placedInFull: boolean
+  }[]
+}): boolean {
+  return line.batches.some(
+    (b) => b.remainingQuantity !== b.quantity || !!b.fullShipmentId || b.placedInFull
+  )
+}
+
+/** `yyyy-MM-dd` for a date input. */
+export function dateInputValue(date: Date | null | undefined): string {
+  return date ? date.toISOString().slice(0, 10) : ''
+}
+
+/** What the edit dialog needs from a purchase line, as plain props. */
+export function editablePurchase(line: {
+  id: string
+  quantity: number
+  unitPriceUsd: number
+  taxUsd: number
+  shippingUsd: number
+  supplier: string | null
+  invoiceUrl: string | null
+  purchasedAt: Date
+  product: { name: string }
+  order?: { orderNumber: string; supplier: string } | null
+}) {
+  return {
+    id: line.id,
+    productName: line.product.name,
+    quantity: line.quantity,
+    unitPriceUsd: line.unitPriceUsd,
+    taxUsd: line.taxUsd,
+    shippingUsd: line.shippingUsd,
+    supplier: line.order?.supplier ?? line.supplier,
+    orderNumber: line.order?.orderNumber ?? null,
+    invoiceUrl: line.invoiceUrl,
+    purchasedAt: dateInputValue(line.purchasedAt),
+  }
+}
+
 export function getPurchaseOrder(id: string) {
   return prisma.purchaseOrder.findUnique({ where: { id }, include: purchaseOrderWithLines })
 }
@@ -168,7 +222,15 @@ export function listPurchaseLines(take = 300) {
     include: {
       product: { select: { id: true, name: true, sku: true, imageUrl: true } },
       order: { select: { id: true, orderNumber: true, supplier: true } },
-      batches: { select: { shipment: { select: { id: true, code: true } } }, take: 1 },
+      batches: {
+        select: {
+          quantity: true,
+          remainingQuantity: true,
+          fullShipmentId: true,
+          placedInFull: true,
+          shipment: { select: { id: true, code: true } },
+        },
+      },
     },
     orderBy: [{ purchasedAt: 'desc' }, { createdAt: 'asc' }],
     take,

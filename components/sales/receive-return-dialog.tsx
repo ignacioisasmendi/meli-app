@@ -36,17 +36,24 @@ export function ReceiveReturnDialog({
   const tCommon = useTranslations('Common')
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
+  /** Which button was pressed (resellable or not), so only that one shows progress. */
+  const [running, setRunning] = useState<boolean | null>(null)
 
   function submit(formData: FormData, resellable: boolean) {
     formData.set('saleId', saleId)
     formData.set('resellable', String(resellable))
+    setRunning(resellable)
     startTransition(async () => {
-      const result = await confirmReturnReceived(formData)
-      if (result.ok) {
-        toast.success(resellable ? t('returnRestocked') : t('returnWrittenOff'))
-        setOpen(false)
-      } else {
-        toast.error(result.error)
+      try {
+        const result = await confirmReturnReceived(formData)
+        if (result.ok) {
+          toast.success(resellable ? t('returnRestocked') : t('returnWrittenOff'))
+          setOpen(false)
+        } else {
+          toast.error(result.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -91,16 +98,18 @@ export function ReceiveReturnDialog({
               type="submit"
               variant="outline"
               disabled={isPending}
+              loading={isPending && running === false}
               formAction={(formData) => submit(formData, false)}
             >
-              {t('notResellable')}
+              {isPending && running === false ? tCommon('saving') : t('notResellable')}
             </Button>
             <Button
               type="submit"
               disabled={isPending}
+              loading={isPending && running === true}
               formAction={(formData) => submit(formData, true)}
             >
-              {isPending ? tCommon('saving') : t('restock')}
+              {isPending && running === true ? tCommon('saving') : t('restock')}
             </Button>
           </DialogFooter>
         </form>

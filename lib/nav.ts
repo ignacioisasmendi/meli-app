@@ -8,6 +8,7 @@ import {
   Receipt,
   Store,
   BarChart3,
+  FlaskConical,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -23,6 +24,7 @@ export interface NavItem {
     | 'sales'
     | 'accounts'
     | 'reports'
+    | 'simulator'
   icon: LucideIcon
 }
 
@@ -36,4 +38,5 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/sales', labelKey: 'sales', icon: Receipt },
   { href: '/accounts', labelKey: 'accounts', icon: Store },
   { href: '/reports', labelKey: 'reports', icon: BarChart3 },
+  { href: '/simulator', labelKey: 'simulator', icon: FlaskConical },
 ]

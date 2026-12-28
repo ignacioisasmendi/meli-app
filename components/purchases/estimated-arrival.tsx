@@ -36,6 +36,8 @@ export function EstimatedArrival({
   const [date, setDate] = useState(estimatedArrivalAt ?? '')
   const [wholeOrder, setWholeOrder] = useState(inOrder)
   const [isPending, startTransition] = useTransition()
+  /** True when the running save is "clear", so the right button spins. */
+  const [clearing, setClearing] = useState(false)
 
   function onOpenChange(next: boolean) {
     if (next) {
@@ -46,17 +48,22 @@ export function EstimatedArrival({
   }
 
   function save(value: string) {
+    setClearing(!value)
     startTransition(async () => {
-      const result = await updateEstimatedArrival({
-        purchaseId,
-        estimatedArrivalAt: value,
-        wholeOrder,
-      })
-      if (result.ok) {
-        toast.success(value ? t('saved') : t('cleared'))
-        setOpen(false)
-      } else {
-        toast.error(result.error)
+      try {
+        const result = await updateEstimatedArrival({
+          purchaseId,
+          estimatedArrivalAt: value,
+          wholeOrder,
+        })
+        if (result.ok) {
+          toast.success(value ? t('saved') : t('cleared'))
+          setOpen(false)
+        } else {
+          toast.error(result.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -97,12 +104,23 @@ export function EstimatedArrival({
         )}
         <div className="flex justify-end gap-2">
           {estimatedArrivalAt && (
-            <Button variant="ghost" size="sm" disabled={isPending} onClick={() => save('')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isPending}
+              loading={isPending && clearing}
+              onClick={() => save('')}
+            >
               {t('clear')}
             </Button>
           )}
-          <Button size="sm" disabled={isPending || !date} onClick={() => save(date)}>
-            {isPending ? tCommon('saving') : tCommon('save')}
+          <Button
+            size="sm"
+            disabled={isPending || !date}
+            loading={isPending && !clearing}
+            onClick={() => save(date)}
+          >
+            {isPending && !clearing ? tCommon('saving') : tCommon('save')}
           </Button>
         </div>
       </PopoverContent>

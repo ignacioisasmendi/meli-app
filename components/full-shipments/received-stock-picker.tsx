@@ -13,6 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ProductThumb } from '@/components/products/product-thumb'
+import { TableRows } from '@/components/dashboard/skeletons'
 import type { ReceivedProduct } from '@/lib/inventory/full-shipments'
 
 /** Product → units going, as typed. A missing or empty entry means none. */
@@ -87,7 +88,9 @@ export function ReceivedStockPicker({
 
       <ScrollArea className="max-h-72 rounded-md border">
         {products === null && (
-          <p className="py-6 text-center text-sm text-muted-foreground">{t('loading')}</p>
+          <div role="status" aria-busy aria-label={t('loading')}>
+            <TableRows columns={['wide', 'num', 'control']} rows={4} />
+          </div>
         )}
         {products?.length === 0 && (
           <p className="py-6 text-center text-sm text-muted-foreground">{t('nothingReceived')}</p>

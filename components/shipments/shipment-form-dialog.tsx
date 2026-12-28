@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslations } from 'next-intl'
@@ -27,6 +28,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { ALLOCATION_BASIS_VALUES } from '@/lib/statuses'
 import { createShipment, updateShipment } from '@/actions/shipments'
+import { BatchPicker, useBatchSelection } from '@/components/shipments/batch-picker'
 
 interface ShipmentFormDialogProps {
   shipment?: {
@@ -43,21 +45,32 @@ interface ShipmentFormDialogProps {
 export function ShipmentFormDialog({ shipment, trigger }: ShipmentFormDialogProps) {
   const t = useTranslations('ShipmentForm')
   const tBasis = useTranslations('AllocationBasis')
+  const tAssign = useTranslations('AssignBatches')
   const tCommon = useTranslations('Common')
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [basis, setBasis] = useState<AllocationBasis>(shipment?.basis ?? AllocationBasis.WEIGHT)
   const editing = Boolean(shipment)
+  /** Only a new box picks its purchases here; an existing one has its own
+   *  "Add purchases" dialog on the detail page. */
+  const picker = useBatchSelection()
+
+  function onOpenChange(next: boolean) {
+    setOpen(next)
+    if (next && !editing) picker.load(() => setOpen(false))
+  }
 
   function onSubmit(formData: FormData) {
     startTransition(async () => {
       try {
         const result = editing
           ? await updateShipment(shipment!.id, formData)
-          : await createShipment(formData)
+          : await createShipment(formData, picker.lines)
         if (result.ok) {
           toast.success(editing ? t('shipmentUpdated') : t('shipmentCreated'))
           setOpen(false)
+          if (!editing && 'id' in result) router.push(`/shipments/${result.id}`)
         } else {
           toast.error(result.error)
         }
@@ -68,7 +81,7 @@ export function ShipmentFormDialog({ shipment, trigger }: ShipmentFormDialogProp
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button>
@@ -77,7 +90,7 @@ export function ShipmentFormDialog({ shipment, trigger }: ShipmentFormDialogProp
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className={editing ? undefined : 'sm:max-w-3xl'}>
         <form action={onSubmit}>
           <DialogHeader>
             <DialogTitle>{editing ? t('editShipment') : t('newShipment')}</DialogTitle>
@@ -149,10 +162,18 @@ export function ShipmentFormDialog({ shipment, trigger }: ShipmentFormDialogProp
                 rows={2}
               />
             </div>
+
+            {!editing && (
+              <div className="grid gap-2">
+                <Label>{t('purchases')}</Label>
+                <p className="text-xs text-muted-foreground">{tAssign('unassignedExplainer')}</p>
+                <BatchPicker {...picker} className="max-h-72 rounded-md border" />
+              </div>
+            )}
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" loading={isPending} disabled={!editing && !picker.linesValid}>
               {isPending ? tCommon('saving') : editing ? tCommon('saveChanges') : t('createShipment')}
             </Button>
           </DialogFooter>

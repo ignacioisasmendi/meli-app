@@ -21,6 +21,10 @@ const STATUS_STYLES: Record<string, string> = {
   // Full shipment statuses.
   SENT: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
   RECEIVED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+  // Webhook event statuses (RECEIVED shared above).
+  PROCESSED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+  SKIPPED: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+  FAILED: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
 }
 
 export function StatusBadge({ status }: { status: string }) {

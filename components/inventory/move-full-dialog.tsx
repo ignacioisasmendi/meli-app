@@ -42,12 +42,16 @@ export function MoveFullDialog({
 
   function onSubmit() {
     startTransition(async () => {
-      const result = await moveStockToFull({ productId, quantity: Number(quantity), toFull })
-      if (result.ok) {
-        toast.success(toFull ? t('movedToFull') : t('movedToDepot'))
-        setOpen(false)
-      } else {
-        toast.error(result.error)
+      try {
+        const result = await moveStockToFull({ productId, quantity: Number(quantity), toFull })
+        if (result.ok) {
+          toast.success(toFull ? t('movedToFull') : t('movedToDepot'))
+          setOpen(false)
+        } else {
+          toast.error(result.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -91,7 +95,7 @@ export function MoveFullDialog({
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" loading={isPending}>
               {isPending ? tCommon('saving') : t('move')}
             </Button>
           </DialogFooter>

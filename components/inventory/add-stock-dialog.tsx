@@ -55,16 +55,20 @@ export function AddStockDialog({ products }: { products: ProductOption[] }) {
     formData.set('costMode', costMode)
     formData.set('status', status)
     startTransition(async () => {
-      const result = await addStockWithCost(formData)
-      if (result.ok) {
-        toast.success(t('stockAdded'))
-        setOpen(false)
-        setProductId('')
-        setStatus('AVAILABLE')
-        setQuantity('')
-        setCost('')
-      } else {
-        toast.error(result.error)
+      try {
+        const result = await addStockWithCost(formData)
+        if (result.ok) {
+          toast.success(t('stockAdded'))
+          setOpen(false)
+          setProductId('')
+          setStatus('AVAILABLE')
+          setQuantity('')
+          setCost('')
+        } else {
+          toast.error(result.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -176,7 +180,7 @@ export function AddStockDialog({ products }: { products: ProductOption[] }) {
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={isPending || !productId}>
+            <Button type="submit" loading={isPending} disabled={!productId}>
               {isPending ? tCommon('saving') : t('add')}
             </Button>
           </DialogFooter>

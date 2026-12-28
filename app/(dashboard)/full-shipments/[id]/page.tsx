@@ -1,13 +1,15 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
-import { Pencil } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { FullShipmentStatus } from '@prisma/client'
+import { ConfirmActionButton } from '@/components/dashboard/confirm-action-button'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { StatusBadge } from '@/components/dashboard/status-badge'
 import { AddProductsDialog } from '@/components/full-shipments/add-products-dialog'
 import { FullShipmentFormDialog } from '@/components/full-shipments/full-shipment-form-dialog'
 import { MarkReceivedButton } from '@/components/full-shipments/mark-received-button'
+import { deleteFullShipment } from '@/actions/full-shipments'
 import { RemoveProductButton } from '@/components/full-shipments/remove-product-button'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -83,6 +85,22 @@ export default async function FullShipmentDetailPage({
                 </Button>
               }
             />
+            {!received && (
+              <ConfirmActionButton
+                title={t('deleteTitle')}
+                description={t('deleteDescription')}
+                confirmLabel={t('delete')}
+                successMessage={t('deleted')}
+                action={deleteFullShipment.bind(null, fullShipment.id)}
+                redirectTo="/full-shipments"
+                trigger={
+                  <Button variant="outline" className="text-destructive hover:text-destructive">
+                    <Trash2 className="size-4" />
+                    {t('delete')}
+                  </Button>
+                }
+              />
+            )}
           </div>
         }
       />

@@ -1,8 +1,7 @@
 'use client'
 
-import { useTransition } from 'react'
-import { toast } from 'sonner'
 import { useTranslations } from 'next-intl'
+import { useOptimisticValue } from '@/lib/hooks/use-server-action'
 import { ShipmentStatus } from '@prisma/client'
 import {
   Select,
@@ -27,29 +26,26 @@ export function ShipmentStatusSelect({
 }) {
   const t = useTranslations('Status')
   const tShipment = useTranslations('Shipments')
-  const [isPending, startTransition] = useTransition()
+  // Shows the picked status at once; falls back to the saved one if the save fails.
+  const { value, isPending, commit } = useOptimisticValue<string>(status)
 
-  function onChange(value: string) {
-    startTransition(async () => {
-      const result = await updateShipmentStatus(shipmentId, value as ShipmentStatus)
-      if (result.ok) toast.success(tShipment('shipmentUpdated'))
-      else toast.error(result.error)
-    })
+  function onChange(next: string) {
+    commit(next, () => updateShipmentStatus(shipmentId, next as ShipmentStatus), tShipment('shipmentUpdated'))
   }
 
   return (
     <Select
-      value={status}
+      value={value}
       onValueChange={onChange}
       disabled={isPending || status === ShipmentStatus.COSTED}
     >
-      <SelectTrigger className="h-8 w-36">
+      <SelectTrigger className="h-8 w-36" loading={isPending}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {SHIPMENT_STATUS_VALUES.map((value) => (
-          <SelectItem key={value} value={value}>
-            {t(value)}
+        {SHIPMENT_STATUS_VALUES.map((option) => (
+          <SelectItem key={option} value={option}>
+            {t(option)}
           </SelectItem>
         ))}
       </SelectContent>

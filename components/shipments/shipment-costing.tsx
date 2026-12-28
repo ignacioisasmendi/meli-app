@@ -81,9 +81,16 @@ export function ShipmentCosting({
   batches: CostingBatch[]
 }) {
   const t = useTranslations('ShipmentCosting')
+  const tCommon = useTranslations('Common')
   const tBasis = useTranslations('AllocationBasis')
   const router = useRouter()
   const [pending, startTransition] = useTransition()
+  /**
+   * Which action is running — 'cost', 'estimate', 'reopen' or a batch id being
+   * removed — so only its button shows progress while all of them stay locked.
+   */
+  const [running, setRunning] = useState<string | null>(null)
+  const busy = (what: string) => pending && running === what
 
   const costed = status === ShipmentStatus.COSTED
   const [freight, setFreight] = useState(freightUsd ? String(freightUsd) : '')
@@ -116,58 +123,78 @@ export function ShipmentCosting({
   const totalGoods = batches.reduce((s, b) => s + b.quantity * b.goodsUnitCostUsd, 0)
 
   function onCost() {
+    setRunning('cost')
     startTransition(async () => {
-      const res = await costShipment(shipmentId, {
-        freightUsd: num(freight),
-        customsUsd: num(customs),
-        otherUsd: num(other),
-        localShippingArs: num(localArs),
-        basis,
-      })
-      if (!res.ok) {
-        toast.error(res.error)
-        return
+      try {
+        const res = await costShipment(shipmentId, {
+          freightUsd: num(freight),
+          customsUsd: num(customs),
+          otherUsd: num(other),
+          localShippingArs: num(localArs),
+          basis,
+        })
+        if (!res.ok) {
+          toast.error(res.error)
+          return
+        }
+        toast.success(t('landedCostsUpdated', { count: res.summary.productCount }))
+        if (res.summary.unitsAlreadySold > 0) {
+          toast.warning(t('unitsAlreadySold', { count: res.summary.unitsAlreadySold }))
+        }
+        router.refresh()
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
-      toast.success(t('landedCostsUpdated', { count: res.summary.productCount }))
-      if (res.summary.unitsAlreadySold > 0) {
-        toast.warning(t('unitsAlreadySold', { count: res.summary.unitsAlreadySold }))
-      }
-      router.refresh()
     })
   }
 
   function onEstimate() {
+    setRunning('estimate')
     startTransition(async () => {
-      const res = await applyEstimate(shipmentId)
-      if (res.ok) {
-        toast.success(t('estimateSpread', { value: formatUsd(res.summary.totalBillUsd) }))
-        router.refresh()
-      } else {
-        toast.error(res.error)
+      try {
+        const res = await applyEstimate(shipmentId)
+        if (res.ok) {
+          toast.success(t('estimateSpread', { value: formatUsd(res.summary.totalBillUsd) }))
+          router.refresh()
+        } else {
+          toast.error(res.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
 
   function onRemove(batchId: string) {
+    setRunning(batchId)
     startTransition(async () => {
-      const res = await assignBatches([batchId], null)
-      if (res.ok) {
-        toast.success(t('removedFromShipment'))
-        router.refresh()
-      } else {
-        toast.error(res.error)
+      try {
+        const res = await assignBatches([batchId], null)
+        if (res.ok) {
+          toast.success(t('removedFromShipment'))
+          router.refresh()
+        } else {
+          toast.error(res.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
 
   function onReopen() {
+    setRunning('reopen')
     startTransition(async () => {
-      const res = await reopenShipment(shipmentId)
-      if (res.ok) {
-        toast.success(t('shipmentReopened'))
-        router.refresh()
-      } else {
-        toast.error(res.error)
+      try {
+        const res = await reopenShipment(shipmentId)
+        if (res.ok) {
+          toast.success(t('shipmentReopened'))
+          router.refresh()
+        } else {
+          toast.error(res.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -179,7 +206,13 @@ export function ShipmentCosting({
       <CardHeader className="flex-row items-center justify-between gap-4 space-y-0">
         <CardTitle>{costed ? t('freightBill') : t('costThisShipment')}</CardTitle>
         {costed && (
-          <Button variant="outline" size="sm" onClick={onReopen} disabled={pending}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onReopen}
+            disabled={pending}
+            loading={busy('reopen')}
+          >
             <RotateCcw className="size-4" />
             {t('reopenToEdit')}
           </Button>
@@ -380,6 +413,7 @@ export function ShipmentCosting({
                           size="icon-sm"
                           onClick={() => onRemove(b.id)}
                           disabled={pending}
+                          loading={busy(b.id)}
                         >
                           <X className="size-4" />
                           <span className="sr-only">{t('removeProduct', { name: b.productName })}</span>
@@ -421,13 +455,22 @@ export function ShipmentCosting({
           {!costed && (
             <div className="flex gap-2">
               {estimatedUsd > 0 && (
-                <Button variant="outline" onClick={onEstimate} disabled={pending}>
+                <Button
+                  variant="outline"
+                  onClick={onEstimate}
+                  disabled={pending}
+                  loading={busy('estimate')}
+                >
                   {t('applyEstimate', { value: formatUsd(estimatedUsd) })}
                 </Button>
               )}
-              <Button onClick={onCost} disabled={pending || bill <= 0 || batches.length === 0}>
+              <Button
+                onClick={onCost}
+                disabled={pending || bill <= 0 || batches.length === 0}
+                loading={busy('cost')}
+              >
                 <Check className="size-4" />
-                {pending ? t('applying') : t('applyAndReceive')}
+                {busy('cost') ? t('applying') : t('applyAndReceive')}
               </Button>
             </div>
           )}

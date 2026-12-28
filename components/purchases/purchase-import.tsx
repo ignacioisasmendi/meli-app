@@ -128,6 +128,7 @@ export function PurchaseImport({
   draft?: ImportDraftInput
 }) {
   const t = useTranslations('PurchaseImport')
+  const tCommon = useTranslations('Common')
   const router = useRouter()
   const [pending, startTransition] = useTransition()
 
@@ -212,12 +213,16 @@ export function PurchaseImport({
       })),
     }
     startTransition(async () => {
-      const res = await importPurchases(payload)
-      if (res.ok) {
-        toast.success(t('purchasesImported'))
-        router.push(shipmentId === NO_SHIPMENT ? '/purchases' : `/shipments/${shipmentId}`)
-      } else {
-        toast.error(res.error)
+      try {
+        const res = await importPurchases(payload)
+        if (res.ok) {
+          toast.success(t('purchasesImported'))
+          router.push(shipmentId === NO_SHIPMENT ? '/purchases' : `/shipments/${shipmentId}`)
+        } else {
+          toast.error(res.error)
+        }
+      } catch {
+        toast.error(tCommon('somethingWentWrong'))
       }
     })
   }
@@ -484,7 +489,7 @@ export function PurchaseImport({
               {t('orderTotalLabel')}{' '}
               <span className="font-medium text-foreground">{formatUsd(grandTotal)}</span>
             </span>
-            <Button onClick={onImport} disabled={pending}>
+            <Button onClick={onImport} loading={pending}>
               {pending ? t('importing') : t('importPurchases', { count: lines.length })}
             </Button>
           </div>

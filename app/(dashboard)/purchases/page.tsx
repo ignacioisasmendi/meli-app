@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/dashboard/page-header'
 import { ArrivalDialog } from '@/components/purchases/arrival-dialog'
 import { EstimatedArrival } from '@/components/purchases/estimated-arrival'
 import { RelinkPurchaseDialog } from '@/components/purchases/relink-purchase-dialog'
+import { PurchaseRowActions } from '@/components/purchases/purchase-row-actions'
 import { PurchaseFormDialog } from '@/components/purchases/purchase-form-dialog'
 import { PurchaseStatusSelect } from '@/components/purchases/purchase-status-select'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,12 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDate, formatUsd } from '@/lib/utils'
-import { listPurchaseLines, unitPriceWithTaxUsd } from '@/lib/purchases'
+import {
+  editablePurchase,
+  listPurchaseLines,
+  purchaseLocked,
+  unitPriceWithTaxUsd,
+} from '@/lib/purchases'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,12 +69,15 @@ export default async function PurchasesPage() {
               <TableHead className="text-right">{t('qty')}</TableHead>
               <TableHead className="text-right">{t('unitPrice')}</TableHead>
               <TableHead>{t('status')}</TableHead>
+              <TableHead className="w-20">
+                <span className="sr-only">{t('actions')}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {lines.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
                   {t('noPurchasesYet')}
                 </TableCell>
               </TableRow>
@@ -147,6 +156,12 @@ export default async function PurchasesPage() {
                 </TableCell>
                 <TableCell>
                   <PurchaseStatusSelect purchaseId={line.id} status={line.status} />
+                </TableCell>
+                <TableCell>
+                  <PurchaseRowActions
+                    purchase={editablePurchase(line)}
+                    locked={purchaseLocked(line)}
+                  />
                 </TableCell>
               </TableRow>
             ))}
